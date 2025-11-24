@@ -2,6 +2,7 @@ const { users } = require("../data");
 
 const typeDefs = `#graphql
   type User {
+    _id: ID
     name: String
     username: String!
     email: String!
@@ -13,7 +14,7 @@ const typeDefs = `#graphql
   }
 
   type Mutation {
-    createUser(name: String, username: String!, email: String!, password: String!): User
+    createUser( name: String, username: String!, email: String!, password: String!): User
   }
 `;
 
@@ -33,7 +34,7 @@ const resolvers = {
       }
       // Sederhana: langsung simpan password (sebaiknya di-hash, contoh: bcrypt)
       const newUser = {
-        // _id: Date.now().toString(),
+        _id: Date.now().toString(),
         name,
         username,
         email,

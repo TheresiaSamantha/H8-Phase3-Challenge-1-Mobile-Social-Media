@@ -7,9 +7,7 @@ const { userTypeDefs, userResolvers } = require("./schemas/user");
 
 const server = new ApolloServer({
   typeDefs: [userTypeDefs, postTypeDefs],
-  resolvers: {
-    Query: { ...userResolvers.Query, ...postResolvers.Query },
-  },
+  resolvers: [userResolvers, postResolvers],
 });
 
 startStandaloneServer(server, { listen: { port: 4000 } }).then(({ url }) => {
