@@ -1,4 +1,4 @@
-const dataUsers = [
+const users = [
   {
     _id: "u1",
     name: "Alice",
@@ -72,4 +72,4 @@ const posts = [
   },
 ];
 
-module.exports = { dataUsers, posts };
+module.exports = { users, posts };
