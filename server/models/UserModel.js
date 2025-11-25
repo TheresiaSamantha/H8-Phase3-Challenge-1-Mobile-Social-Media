@@ -67,6 +67,10 @@ class UserModel {
   }
 
   static async findById(id) {
+    if (!ObjectId.isValid(id)) {
+      // Kembalikan null agar GraphQL mengembalikan null, bukan network error
+      return null;
+    }
     return this.collection().findOne({ _id: new ObjectId(id) });
   }
 }
