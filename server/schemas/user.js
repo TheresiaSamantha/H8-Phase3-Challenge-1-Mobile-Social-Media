@@ -1,4 +1,4 @@
-const { users } = require("../data");
+const UserModel = require("../models/UserModel");
 
 const typeDefs = `#graphql
   type User {
@@ -14,33 +14,19 @@ const typeDefs = `#graphql
   }
 
   type Mutation {
-    createUser( name: String, username: String!, email: String!, password: String!): User
+    register( name: String, username: String!, email: String!, password: String!): User
   }
 `;
 
 const resolvers = {
   Query: {
-    users: () => users,
+    users: async () => await UserModel.getAllUsers(),
   },
   Mutation: {
-    createUser: (_, args) => {
-      const { name, username, email, password } = args;
-      console.log("🚀 ~ args:", args);
-      if (users.some((u) => u.username === username)) {
-        throw new Error("Username already exists");
-      }
-      if (users.some((u) => u.email === email)) {
-        throw new Error("Email already exists");
-      }
-      // Sederhana: langsung simpan password (sebaiknya di-hash, contoh: bcrypt)
-      const newUser = {
-        _id: Date.now().toString(),
-        name,
-        username,
-        email,
-        password,
-      };
-      users.push(newUser);
+    register: async (_, { username, name, email, password }) => {
+      const newUser = { username, name, email, password };
+      const result = await UserModel.create(newUser);
+      newUser._id = result.insertedId;
       return newUser;
     },
   },

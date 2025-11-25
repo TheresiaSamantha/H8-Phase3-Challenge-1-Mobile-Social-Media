@@ -1,6 +1,7 @@
 const { ApolloServer } = require("@apollo/server");
 const { startStandaloneServer } = require("@apollo/server/standalone");
-require("dotenv").config();
+const dotenv = require("dotenv");
+dotenv.config();
 
 const { postTypeDefs, postResolvers } = require("./schemas/post");
 const { userTypeDefs, userResolvers } = require("./schemas/user");
