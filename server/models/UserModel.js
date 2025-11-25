@@ -53,6 +53,15 @@ class UserModel {
     return result;
   }
 
+  // method to find user by name or username (for search purpose)
+  // yang mengandung kata kunci identifier
+  static async findByNameOrUsername(identifier) {
+    const regex = new RegExp(identifier, "i");
+    return this.collection().findOne({
+      $or: [{ name: { $regex: regex } }, { username: { $regex: regex } }],
+    });
+  }
+
   static async findByEmail(email) {
     return this.collection().findOne({ email: email });
   }

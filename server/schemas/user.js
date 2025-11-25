@@ -17,6 +17,8 @@ const typeDefs = `#graphql
 
   type Query {
     users: [User]
+    user(id: ID!): User
+    userByNameOrUsername(identifier: String!): User
   }
 
   type Mutation {
@@ -28,6 +30,9 @@ const typeDefs = `#graphql
 const resolvers = {
   Query: {
     users: async () => await UserModel.getAllUsers(),
+    user: async (_, { id }) => await UserModel.findById(id),
+    userByNameOrUsername: async (_, { identifier }) =>
+      await UserModel.findByNameOrUsername(identifier),
   },
   Mutation: {
     register: async (_, { username, name, email, password }) => {
