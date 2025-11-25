@@ -29,10 +29,18 @@ const typeDefs = `#graphql
 
 const resolvers = {
   Query: {
-    users: async () => await UserModel.getAllUsers(),
-    user: async (_, { id }) => await UserModel.findById(id),
-    userByNameOrUsername: async (_, { identifier }) =>
-      await UserModel.findByNameOrUsername(identifier),
+    users: async (_, __, { auth }) => {
+      await auth();
+      return await UserModel.getAllUsers();
+    },
+    user: async (_, { id }, { auth }) => {
+      await auth();
+      return await UserModel.findById(id);
+    },
+    userByNameOrUsername: async (_, { identifier }, { auth }) => {
+      await auth();
+      return await UserModel.findByNameOrUsername(identifier);
+    },
   },
   Mutation: {
     register: async (_, { username, name, email, password }) => {
