@@ -1,17 +1,39 @@
 const { database } = require("../config/mongoDb");
-const { ObjectId } = require("mongodb");
+const { ObjectId, MongoClient } = require("mongodb");
 
+const agg = [
+  {
+    $lookup: {
+      from: "users",
+      localField: "authorId",
+      foreignField: "_id",
+      as: "detailAuthor",
+    },
+  },
+];
 class PostModel {
   static collection() {
     return database.collection("posts");
   }
 
   static async getAllPosts() {
-    return this.collection().find({}).toArray();
+    const docs = await this.collection().aggregate(agg).toArray();
+    return docs.map((doc) => {
+      if (Array.isArray(doc.detailAuthor)) {
+        doc.detailAuthor = doc.detailAuthor[0] || null;
+      }
+      return doc;
+    });
   }
 
   static async findById(id) {
-    return this.collection().findOne({ _id: new ObjectId(id) });
+    const doc = await this.collection()
+      .aggregate([{ $match: { _id: new ObjectId(id) } }, ...agg])
+      .next();
+    if (doc && Array.isArray(doc.detailAuthor)) {
+      doc.detailAuthor = doc.detailAuthor[0] || null;
+    }
+    return doc;
   }
 
   static async create(newPost) {

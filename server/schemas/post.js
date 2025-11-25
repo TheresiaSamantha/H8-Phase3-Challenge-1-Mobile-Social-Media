@@ -23,6 +23,7 @@ const typeDefs = `#graphql
     updatedAt: String
     likes: [Like]
     comments: [Comment]
+    detailAuthor: User
     
   }
 
