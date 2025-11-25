@@ -2,7 +2,6 @@ const PostModel = require("../models/PostModel");
 
 const typeDefs = `#graphql
   type Comment {
-    _id: ID!
     content: String!
     username: String!
     createdAt: String
@@ -18,7 +17,7 @@ const typeDefs = `#graphql
   type Post {
     content: String!
     tags: [String]
-    imgUrl: String
+    imageUrl: String
     authorId: ID!
     createdAt: String
     updatedAt: String
@@ -29,19 +28,30 @@ const typeDefs = `#graphql
 
   type Query {
     posts: [Post]
+    postById(id: ID!): Post
   }
-  # Mutation untuk menambah post baru
+  
   type Mutation {
-    addPost(content: String!, tags: [String], imgUrl: String): Post
+    addPost(content: String!, tags: [String], imageUrl: String): Post
+    addComment(postId: ID!, content: String!): Post
+    addLike(postId: ID!): Post 
+    
   }
 `;
 
 const resolvers = {
   Query: {
-    posts: () => posts,
+    posts: async (_, __, { auth }) => {
+      await auth();
+      return await PostModel.getAllPosts();
+    },
+    postById: async (_, { id }, { auth }) => {
+      await auth();
+      return await PostModel.findById(id);
+    },
   },
   Mutation: {
-    addPost: async (_, { content, tags, imgUrl }, { auth }) => {
+    addPost: async (_, { content, tags, imageUrl }, { auth }) => {
       const user = await auth();
       const newPost = { content, authorId: user._id };
       // keterangan kondisi dibawah:
@@ -49,15 +59,29 @@ const resolvers = {
       // 2. jika imgUrl ada isinya, maka validasi formatnya harus URL gambar
       //    jika valid, tambahkan properti imgUrl ke newPost
       if (tags) newPost.tags = tags;
-      if (imgUrl) {
+      if (imageUrl) {
         const urlPattern = /^(https?:\/\/.*\.(?:png|jpg|jpeg|gif|svg))$/i;
-        if (!urlPattern.test(imgUrl)) {
+        if (!urlPattern.test(imageUrl)) {
           throw new Error("Invalid imgUrl format");
         }
-        newPost.imgUrl = imgUrl;
+        newPost.imageUrl = imageUrl;
       }
       await PostModel.create(newPost);
       return newPost;
+    },
+    addComment: async (_, { postId, content }, { auth }) => {
+      const user = await auth();
+      const commentData = {
+        content: content,
+        username: user.username,
+      };
+      const result = await PostModel.addComment(postId, commentData);
+      return await PostModel.findById(postId);
+    },
+    addLike: async (_, { postId }, { auth }) => {
+      const user = await auth();
+      const result = await PostModel.addLike(postId, user.username);
+      return await PostModel.findById(postId);
     },
   },
 };

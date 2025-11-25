@@ -17,7 +17,7 @@ const typeDefs = `#graphql
 
   type Query {
     users: [User]
-    user(id: ID!): User
+    userByID(id: ID!): User
     userByNameOrUsername(identifier: String!): User
   }
 
@@ -33,7 +33,7 @@ const resolvers = {
       await auth();
       return await UserModel.getAllUsers();
     },
-    user: async (_, { id }, { auth }) => {
+    userByID: async (_, { id }, { auth }) => {
       await auth();
       return await UserModel.findById(id);
     },

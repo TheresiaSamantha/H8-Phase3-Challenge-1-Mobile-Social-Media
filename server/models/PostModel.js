@@ -18,12 +18,15 @@ class PostModel {
     /*
       Validasi dasar:
         - content wajib ada
-        - tags (jika ada) harus array of string
-        - imgUrl (jika ada) format sederhana URL (opsional ketat)
+        - tags harus array of string
+        - imageUrl format sederhana URL (opsional ketat)
       Tambahan otomatis:
+        - imageUrl: ""
+        - authorId: ID dari user yang membuat post
+        - tags: []
         - comments: []
         - likes: []
-        - createdAt & updatedAt timestamp ISO string
+        - createdAt & updatedAt tipe date
     */
     if (!newPost.content) {
       throw new Error("Content is required");
@@ -38,45 +41,52 @@ class PostModel {
       if (!allStrings) throw new Error("All tags must be strings");
     }
 
-    if (newPost.imgUrl) {
+    if (newPost.imageUrl) {
       const urlRegex =
         /^(https?:\/\/)?[\w.-]+(\.[\w\.-]+)+[\w\-\.~:\/?#\[\]@!$&'()*+,;=.]*$/;
-      if (!urlRegex.test(newPost.imgUrl)) {
-        throw new Error("Invalid imgUrl format");
+      if (!urlRegex.test(newPost.imageUrl)) {
+        throw new Error("Invalid imageUrl format");
       }
     }
+    if (!newPost.tags) {
+      newPost.tags = [];
+    }
+    if (!newPost.imageUrl) {
+      newPost.imageUrl = "";
+    }
 
-    newPost.comments = [];
-    newPost.likes = [];
-    const now = new Date().toISOString();
+    const now = new Date();
     newPost.createdAt = now;
     newPost.updatedAt = now;
+    newPost.likes = [];
+    newPost.comments = [];
 
     const result = await this.collection().insertOne(newPost);
     return result;
   }
 
+  // menambahkan komentar ke post berdasarkan postId tanpa id
   static async addComment(postId, { content, username }) {
     if (!content || !username) {
       throw new Error("Comment content and username are required");
     }
     const comment = {
-      _id: new ObjectId(),
       content,
       username,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
 
-    const result = await this.collection().findOneAndUpdate(
+    const updatedDoc = await this.collection().findOneAndUpdate(
       { _id: new ObjectId(postId) },
       {
         $push: { comments: comment },
-        $set: { updatedAt: new Date().toISOString() },
+        $set: { updatedAt: new Date() },
       },
       { returnDocument: "after" }
     );
-    return result.value;
+    if (!updatedDoc) throw new Error("Post not found");
+    return updatedDoc;
   }
 
   static async addLike(postId, username) {
@@ -93,16 +103,17 @@ class PostModel {
 
     const like = {
       username,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
 
-    const result = await this.collection().findOneAndUpdate(
+    const updatedDoc = await this.collection().findOneAndUpdate(
       { _id: new ObjectId(postId) },
-      { $push: { likes: like }, $set: { updatedAt: new Date().toISOString() } },
+      { $push: { likes: like }, $set: { updatedAt: new Date() } },
       { returnDocument: "after" }
     );
-    return result.value;
+    if (!updatedDoc) throw new Error("Post not found");
+    return updatedDoc;
   }
 }
 
