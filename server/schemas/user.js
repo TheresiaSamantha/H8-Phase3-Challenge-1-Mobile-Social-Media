@@ -1,4 +1,6 @@
 const UserModel = require("../models/UserModel");
+const { comparePassword } = require("../helper/bcrypt");
+const { signToken } = require("../helper/jwt");
 
 const typeDefs = `#graphql
   type User {
@@ -9,12 +11,17 @@ const typeDefs = `#graphql
     password: String!
   }
 
+  type LoginResponse {
+		token: String
+	}
+
   type Query {
     users: [User]
   }
 
   type Mutation {
     register( name: String, username: String!, email: String!, password: String!): User
+    login(email: String, password: String): LoginResponse
   }
 `;
 
@@ -28,6 +35,25 @@ const resolvers = {
       const result = await UserModel.create(newUser);
       newUser._id = result.insertedId;
       return newUser;
+    },
+    login: async (_, { email, password }) => {
+      if (!email || !password) {
+        throw new Error("Email and password are required");
+      }
+      const user = await UserModel.findByEmail(email);
+      if (!user) {
+        throw new Error("Invalid email or password");
+      }
+      const isPasswordValid = comparePassword(password, user.password);
+      if (!isPasswordValid) {
+        throw new Error("Invalid email or password");
+      }
+      const token = signToken({
+        id: user._id,
+        email: user.email,
+        username: user.username,
+      });
+      return { token };
     },
   },
 };
