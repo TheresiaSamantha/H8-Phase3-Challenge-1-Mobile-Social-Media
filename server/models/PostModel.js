@@ -34,12 +34,13 @@ class PostModel {
     }
 
     if (newPost.tags) {
-      const allStrings = newPost.tags.every(t => typeof t === "string");
+      const allStrings = newPost.tags.every((t) => typeof t === "string");
       if (!allStrings) throw new Error("All tags must be strings");
     }
 
     if (newPost.imgUrl) {
-      const urlRegex = /^(https?:\/\/)?[\w.-]+(\.[\w\.-]+)+[\w\-\.~:\/?#\[\]@!$&'()*+,;=.]*$/;
+      const urlRegex =
+        /^(https?:\/\/)?[\w.-]+(\.[\w\.-]+)+[\w\-\.~:\/?#\[\]@!$&'()*+,;=.]*$/;
       if (!urlRegex.test(newPost.imgUrl)) {
         throw new Error("Invalid imgUrl format");
       }
@@ -69,7 +70,10 @@ class PostModel {
 
     const result = await this.collection().findOneAndUpdate(
       { _id: new ObjectId(postId) },
-      { $push: { comments: comment }, $set: { updatedAt: new Date().toISOString() } },
+      {
+        $push: { comments: comment },
+        $set: { updatedAt: new Date().toISOString() },
+      },
       { returnDocument: "after" }
     );
     return result.value;
