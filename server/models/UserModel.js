@@ -2,6 +2,17 @@ const { database } = require("../config/mongoDb");
 const { hashPassword } = require("../helper/bcrypt");
 const { ObjectId } = require("mongodb");
 
+const agg = [
+  {
+    $lookup: {
+      from: "follow",
+      localField: "_id",
+      foreignField: "followingId",
+      as: "follower",
+    },
+  },
+];
+
 class UserModel {
   static collection() {
     return database.collection("users");
@@ -53,12 +64,28 @@ class UserModel {
     return result;
   }
 
+  // method to find user by name or username (for search purpose)
+  // yang mengandung kata kunci identifier
+  static async findByNameOrUsername(identifier) {
+    const regex = new RegExp(identifier, "i");
+    return this.collection().findOne({
+      $or: [{ name: { $regex: regex } }, { username: { $regex: regex } }],
+    });
+  }
+
   static async findByEmail(email) {
     return this.collection().findOne({ email: email });
   }
 
   static async findById(id) {
-    return this.collection().findOne({ _id: new ObjectId(id) });
+    if (!ObjectId.isValid(id)) {
+      // Kembalikan null agar GraphQL mengembalikan null, bukan network error
+      return null;
+    }
+    // menambahkan detail follower dan following
+    return this.collection()
+      .aggregate([{ $match: { _id: new ObjectId(id) } }, ...agg])
+      .next();
   }
 }
 
