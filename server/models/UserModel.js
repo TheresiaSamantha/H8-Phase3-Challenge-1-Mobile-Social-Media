@@ -2,6 +2,17 @@ const { database } = require("../config/mongoDb");
 const { hashPassword } = require("../helper/bcrypt");
 const { ObjectId } = require("mongodb");
 
+const agg = [
+  {
+    $lookup: {
+      from: "follow",
+      localField: "_id",
+      foreignField: "followingId",
+      as: "follower",
+    },
+  },
+];
+
 class UserModel {
   static collection() {
     return database.collection("users");
@@ -71,7 +82,10 @@ class UserModel {
       // Kembalikan null agar GraphQL mengembalikan null, bukan network error
       return null;
     }
-    return this.collection().findOne({ _id: new ObjectId(id) });
+    // menambahkan detail follower dan following
+    return this.collection()
+      .aggregate([{ $match: { _id: new ObjectId(id) } }, ...agg])
+      .next();
   }
 }
 
