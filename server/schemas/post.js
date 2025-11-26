@@ -1,4 +1,5 @@
 const PostModel = require("../models/PostModel");
+const redis = require("../config/redis");
 
 const typeDefs = `#graphql
   type Comment {
@@ -44,7 +45,14 @@ const resolvers = {
   Query: {
     posts: async (_, __, { auth }) => {
       await auth();
-      return await PostModel.getAllPosts();
+      const postsCache = await redis.get("posts:all");
+      if (postsCache) {
+        console.log("dari cache");
+        return JSON.parse(postsCache);
+      }
+      const posts = await PostModel.getAllPosts();
+      await redis.set("posts:all", JSON.stringify(posts));
+      return posts;
     },
     postById: async (_, { id }, { auth }) => {
       await auth();
@@ -68,6 +76,7 @@ const resolvers = {
         newPost.imageUrl = imageUrl;
       }
       await PostModel.create(newPost);
+      await redis.del("posts:all");
       return newPost;
     },
     addComment: async (_, { postId, content }, { auth }) => {
