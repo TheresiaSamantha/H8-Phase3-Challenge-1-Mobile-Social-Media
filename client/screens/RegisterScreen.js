@@ -7,6 +7,28 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
 } from "react-native";
+import { gql } from "@apollo/client";
+import { useMutation, useQuery } from "@apollo/client/react";
+
+const REGISTER = gql`
+  mutation Register(
+    $username: String!
+    $email: String!
+    $password: String!
+    $name: String
+  ) {
+    register(
+      username: $username
+      email: $email
+      password: $password
+      name: $name
+    ) {
+      name
+      username
+      email
+    }
+  }
+`;
 
 export default function RegisterScreen({ navigation }) {
   const [username, setUsername] = useState("");
@@ -14,9 +36,18 @@ export default function RegisterScreen({ navigation }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const onRegister = () => {
-    // TODO: integrate with server GraphQL register
-    navigation.replace("Login");
+  const [registerMutation, { loading: loadingRegister }] =
+    useMutation(REGISTER);
+
+  const onRegister = async () => {
+    try {
+      await registerMutation({
+        variables: { username, name, email, password },
+      });
+      navigation.replace("Login");
+    } catch (error) {
+      console.error("Registration error:", error);
+    }
   };
 
   return (
