@@ -1,13 +1,17 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Image, TouchableOpacity, Text } from "react-native";
+import HomeScreen from "../screens/HomeScreen";
 import LoginScreen from "../screens/LoginScreen";
 import RegisterScreen from "../screens/RegisterScreen";
 import PostDetailScreen from "../screens/PostDetailScreen";
 import TabNavigator from "./TabNavigator";
+import { useContext } from "react";
+import { AuthContext } from "../contexts/AuthContext";
 
 const Stack = createNativeStackNavigator();
 
 export default function RootStack() {
+  const { isSignedIn } = useContext(AuthContext);
   return (
     <Stack.Navigator
       initialRouteName="Login"
@@ -47,22 +51,29 @@ export default function RootStack() {
         ),
       })}
     >
-      <Stack.Screen
-        name="Login"
-        component={LoginScreen}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="Register"
-        component={RegisterScreen}
-        options={{ title: "Register" }}
-      />
-      <Stack.Screen name="HomeTab" component={TabNavigator} />
-      <Stack.Screen
-        name="PostDetail"
-        component={PostDetailScreen}
-        options={{ title: "Post Detail" }}
-      />
+      {isSignedIn ? (
+        <>
+          <Stack.Screen name="HomeTab" component={TabNavigator} />
+          <Stack.Screen
+            name="PostDetail"
+            component={PostDetailScreen}
+            options={{ title: "Post Detail" }}
+          />
+        </>
+      ) : (
+        <>
+          <Stack.Screen
+            name="Login"
+            component={LoginScreen}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="Register"
+            component={RegisterScreen}
+            options={{ title: "Register", headerShown: false }}
+          />
+        </>
+      )}
     </Stack.Navigator>
   );
 }

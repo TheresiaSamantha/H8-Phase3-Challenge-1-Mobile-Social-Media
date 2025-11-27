@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { View, Text, TextInput, Button, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  Button,
+  StyleSheet,
+  KeyboardAvoidingView,
+} from "react-native";
 
 export default function RegisterScreen({ navigation }) {
   const [username, setUsername] = useState("");
@@ -9,44 +16,46 @@ export default function RegisterScreen({ navigation }) {
 
   const onRegister = () => {
     // TODO: integrate with server GraphQL register
-    navigation.replace("HomeTab");
+    navigation.replace("Login");
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Register</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Username"
-        value={username}
-        onChangeText={setUsername}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Full Name"
-        value={name}
-        onChangeText={setName}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
-      <Button title="Create Account" onPress={onRegister} />
-      <View style={{ height: 16 }} />
-      <Button
-        title="Back to Login"
-        onPress={() => navigation.navigate("Login")}
-      />
-    </View>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <View style={styles.container}>
+        <Text style={styles.title}>Register</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Username"
+          value={username}
+          onChangeText={setUsername}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Full Name"
+          value={name}
+          onChangeText={setName}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Email"
+          value={email}
+          onChangeText={setEmail}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+        />
+        <Button title="Create Account" onPress={onRegister} />
+        <View style={{ height: 16 }} />
+        <Button
+          title="Back to Login"
+          onPress={() => navigation.navigate("Login")}
+        />
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
