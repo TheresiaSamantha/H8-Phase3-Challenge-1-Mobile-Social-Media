@@ -3,52 +3,75 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  Button,
   Platform,
   StatusBar,
+  ActivityIndicator,
 } from "react-native";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { SafeAreaView } from "react-native-safe-area-context";
 import ThreadCard from "../components/ThreadCard";
 import Composer from "../components/Composer";
+import { gql } from "@apollo/client";
+import { useQuery } from "@apollo/client/react";
 
-export default function HomeScreen({ navigation }) {
-  const [posts, setPosts] = useState([
-    {
-      id: "1",
-      author: "@alice",
-      authorId: "u1",
-      content: "Hello Threads!",
-      tags: ["intro"],
-      imageUrl: "https://placehold.co/600x300/png",
-      comments: [
-        {
-          username: "bob",
-          content: "Welcome!",
-          createdAt: new Date().toISOString(),
-        },
-        {
-          username: "carol",
-          content: "Nice pic",
-          createdAt: new Date().toISOString(),
-        },
-      ],
-      likes: [{ username: "bob" }],
-      createdAt: new Date(Date.now() - 60 * 1000).toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: "2",
-      author: "@bob",
-      authorId: "u2",
-      content: "GraphQL + RN",
-      tags: ["graphql", "react-native"],
-      imageUrl: null,
-      comments: [],
-      likes: [],
-      createdAt: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-  ]);
+const GET_POSTS = gql`
+  query Posts {
+    posts {
+      _id
+      authorId
+      content
+      imageUrl
+      tags
+      comments {
+        content
+      }
+      detailAuthor {
+        name
+        email
+      }
+    }
+  }
+`;
+
+export default function HomeScreen() {
+  const { loading, error, data, refetch } = useQuery(GET_POSTS);
+  const [posts, setPosts] = useState([]);
+
+  useEffect(() => {
+    if (data?.posts) {
+      setPosts(
+        data.posts.map((p) => ({
+          id: p._id,
+          content: p.content,
+          imageUrl: p.imageUrl,
+          tags: p.tags || [],
+          createdAt: p.createdAt || new Date().toISOString(),
+          updatedAt: p.updatedAt || p.createdAt || new Date().toISOString(),
+          authorName:
+            p.detailAuthor?.username || p.detailAuthor?.name || "@unknown",
+          likes: p.likes || [],
+          comments: p.comments || [],
+        }))
+      );
+    }
+  }, [data]);
+
+  if (loading && posts.length === 0) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="tomato" />
+        <Text>Loading...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.center}>
+        <Text>{error.message}</Text>
+      </View>
+    );
+  }
 
   const onPost = (text) => {
     // TODO: integrate with server mutation
@@ -67,9 +90,11 @@ export default function HomeScreen({ navigation }) {
           : p
       )
     );
+    // TODO: like mutation then refetch/update cache
   };
 
   const toRelative = (iso) => {
+    if (!iso) return "";
     const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
     if (diff < 60) return `${diff}s`;
     if (diff < 3600) return `${Math.floor(diff / 60)}m`;
@@ -78,27 +103,29 @@ export default function HomeScreen({ navigation }) {
   };
 
   return (
-    <View style={styles.container}>
-      {/* <View style={styles.headerRow}>
-        <Text style={styles.title}>Threads</Text>
-      </View> */}
-      <Composer onPost={onPost} />
-      <FlatList
-        data={posts}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <ThreadCard
-            author={item.author}
-            content={item.content}
-            timestamp={toRelative(item.createdAt)}
-            imageUrl={item.imageUrl}
-            comments={item.comments}
-            likes={item.likes}
-            onLike={() => handleLike(item.id)}
-          />
-        )}
-      />
-    </View>
+    <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
+      <View style={styles.container}>
+        <Composer onPost={onPost} />
+        <FlatList
+          data={posts}
+          keyExtractor={(item) => item.id}
+          refreshing={loading}
+          onRefresh={refetch}
+          renderItem={({ item }) => (
+            <ThreadCard
+              author={item.authorName}
+              content={item.content}
+              timestamp={toRelative(item.createdAt)}
+              imageUrl={item.imageUrl}
+              comments={item.comments}
+              likes={item.likes}
+              onLike={() => handleLike(item.id)}
+            />
+          )}
+          ListEmptyComponent={!loading ? <Text>No posts yet</Text> : null}
+        />
+      </View>
+    </SafeAreaView>
   );
 }
 
@@ -108,6 +135,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     padding: 16,
     paddingTop: Platform.OS === "android" ? StatusBar.currentHeight || 24 : 16,
+  },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16,
   },
   headerRow: {
     flexDirection: "row",

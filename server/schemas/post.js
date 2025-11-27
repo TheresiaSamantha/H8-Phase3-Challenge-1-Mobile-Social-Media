@@ -16,6 +16,7 @@ const typeDefs = `#graphql
   }
 
   type Post {
+    _id: ID
     content: String!
     tags: [String]
     imageUrl: String
