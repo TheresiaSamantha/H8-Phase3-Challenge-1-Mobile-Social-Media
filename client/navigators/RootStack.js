@@ -1,0 +1,68 @@
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { Image, TouchableOpacity, Text } from "react-native";
+import LoginScreen from "../screens/LoginScreen";
+import RegisterScreen from "../screens/RegisterScreen";
+import PostDetailScreen from "../screens/PostDetailScreen";
+import TabNavigator from "./TabNavigator";
+
+const Stack = createNativeStackNavigator();
+
+export default function RootStack() {
+  return (
+    <Stack.Navigator
+      initialRouteName="Login"
+      screenOptions={({ navigation }) => ({
+        /* Header customization per spec (14-17):
+           - Centered Nama App, namanya The Populer
+           - Right menu icon
+           - Left search icon navigating to Search screen */
+        headerStyle: { backgroundColor: "#f8f8f8" },
+        headerTitleAlign: "center",
+        headerTitle: () => (
+          <>
+            <Text style={{ fontSize: 18, fontWeight: "bold" }}>
+              The Populer
+            </Text>
+          </>
+        ),
+        headerLeft: () => (
+          <TouchableOpacity
+            accessibilityLabel="Search"
+            onPress={() => navigation.navigate("HomeTab", { screen: "Search" })}
+            style={{ paddingHorizontal: 8 }}
+          >
+            <Text style={{ fontSize: 18 }}>🔍</Text>
+          </TouchableOpacity>
+        ),
+        headerRight: () => (
+          <TouchableOpacity
+            accessibilityLabel="Menu"
+            onPress={() => {
+              /* TODO: open menu drawer or actions */
+            }}
+            style={{ paddingHorizontal: 8 }}
+          >
+            <Text style={{ fontSize: 20 }}>☰</Text>
+          </TouchableOpacity>
+        ),
+      })}
+    >
+      <Stack.Screen
+        name="Login"
+        component={LoginScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Register"
+        component={RegisterScreen}
+        options={{ title: "Register" }}
+      />
+      <Stack.Screen name="HomeTab" component={TabNavigator} />
+      <Stack.Screen
+        name="PostDetail"
+        component={PostDetailScreen}
+        options={{ title: "Post Detail" }}
+      />
+    </Stack.Navigator>
+  );
+}
