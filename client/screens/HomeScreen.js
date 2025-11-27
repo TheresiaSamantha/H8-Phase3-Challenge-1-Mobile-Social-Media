@@ -10,9 +10,9 @@ import {
 import { useState, useEffect } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import ThreadCard from "../components/ThreadCard";
-import Composer from "../components/Composer";
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
+import { useNavigation } from "@react-navigation/native";
 
 const GET_POSTS = gql`
   query Posts {
@@ -22,6 +22,7 @@ const GET_POSTS = gql`
       content
       imageUrl
       tags
+      createdAt
       comments {
         content
       }
@@ -34,6 +35,7 @@ const GET_POSTS = gql`
 `;
 
 export default function HomeScreen() {
+  const navigation = useNavigation();
   const { loading, error, data, refetch } = useQuery(GET_POSTS);
   const [posts, setPosts] = useState([]);
 
@@ -110,11 +112,14 @@ export default function HomeScreen() {
             <ThreadCard
               author={item.authorName}
               content={item.content}
-              timestamp={toRelative(item.createdAt)}
+              createdAt={item.createdAt}
               imageUrl={item.imageUrl}
               comments={item.comments}
               likes={item.likes}
               onLike={() => handleLike(item.id)}
+              onOpenDetail={() =>
+                navigation.navigate("PostDetail", { id: item.id })
+              }
             />
           )}
           ListEmptyComponent={!loading ? <Text>No posts yet</Text> : null}
