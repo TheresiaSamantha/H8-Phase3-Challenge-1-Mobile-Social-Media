@@ -10,6 +10,7 @@ const typeDefs = `#graphql
     email: String!
     password: String!
     follower: [Follow]
+    following: [Follow]
   }
 
   type LoginResponse {

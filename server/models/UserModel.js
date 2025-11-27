@@ -2,13 +2,21 @@ const { database } = require("../config/mongoDb");
 const { hashPassword } = require("../helper/bcrypt");
 const { ObjectId } = require("mongodb");
 
-const agg = [
+const aggFollower = [
   {
     $lookup: {
       from: "follow",
       localField: "_id",
       foreignField: "followingId",
       as: "follower",
+    },
+  },
+  {
+    $lookup: {
+      from: "follow",
+      localField: "_id",
+      foreignField: "followerId",
+      as: "following",
     },
   },
 ];
@@ -84,7 +92,7 @@ class UserModel {
     }
     // menambahkan detail follower dan following
     return this.collection()
-      .aggregate([{ $match: { _id: new ObjectId(id) } }, ...agg])
+      .aggregate([{ $match: { _id: new ObjectId(id) } }, ...aggFollower])
       .next();
   }
 }

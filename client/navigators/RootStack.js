@@ -7,6 +7,7 @@ import PostDetailScreen from "../screens/PostDetailScreen";
 import TabNavigator from "./TabNavigator";
 import { useContext } from "react";
 import { AuthContext } from "../contexts/AuthContext";
+import Ionicons from "@expo/vector-icons/Ionicons";
 
 const Stack = createNativeStackNavigator();
 
@@ -35,7 +36,7 @@ export default function RootStack() {
             onPress={() => navigation.navigate("HomeTab", { screen: "Search" })}
             style={{ paddingHorizontal: 8 }}
           >
-            <Text style={{ fontSize: 18 }}>🔍</Text>
+            <Ionicons name="search" style={{ fontSize: 18 }} />
           </TouchableOpacity>
         ),
         headerRight: () => (
@@ -46,7 +47,7 @@ export default function RootStack() {
             }}
             style={{ paddingHorizontal: 8 }}
           >
-            <Text style={{ fontSize: 20 }}>☰</Text>
+            <Ionicons name="menu" style={{ fontSize: 20 }} />
           </TouchableOpacity>
         ),
       })}

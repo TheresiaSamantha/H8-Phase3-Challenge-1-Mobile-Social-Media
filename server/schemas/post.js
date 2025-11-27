@@ -46,9 +46,10 @@ const resolvers = {
   Query: {
     posts: async (_, __, { auth }) => {
       await auth();
+      // await redis.del("posts:all");
       const postsCache = await redis.get("posts:all");
       if (postsCache) {
-        console.log("dari cache");
+        // console.log("dari cache");
         return JSON.parse(postsCache);
       }
       const posts = await PostModel.getAllPosts();

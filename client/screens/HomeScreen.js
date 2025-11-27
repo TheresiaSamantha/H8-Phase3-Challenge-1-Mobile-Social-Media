@@ -59,7 +59,7 @@ export default function HomeScreen() {
   if (loading && posts.length === 0) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="tomato" />
+        <ActivityIndicator size="large" color="gray" />
         <Text>Loading...</Text>
       </View>
     );
@@ -72,11 +72,6 @@ export default function HomeScreen() {
       </View>
     );
   }
-
-  const onPost = (text) => {
-    // TODO: integrate with server mutation
-    console.log("New post:", text);
-  };
 
   const handleLike = (postId) => {
     setPosts((prev) =>
@@ -91,6 +86,7 @@ export default function HomeScreen() {
       )
     );
     // TODO: like mutation then refetch/update cache
+    refetch();
   };
 
   const toRelative = (iso) => {
@@ -105,7 +101,6 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
       <View style={styles.container}>
-        <Composer onPost={onPost} />
         <FlatList
           data={posts}
           keyExtractor={(item) => item.id}

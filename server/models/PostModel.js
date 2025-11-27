@@ -10,6 +10,11 @@ const agg = [
       as: "detailAuthor",
     },
   },
+  {
+    $sort: {
+      createdAt: -1,
+    },
+  },
 ];
 class PostModel {
   static collection() {
