@@ -19,6 +19,7 @@ const ADD_LIKE = gql`
 `;
 
 export default function ThreadCard({
+  authorId,
   author = "@user",
   content = "Post content",
   timestamp,
@@ -30,6 +31,7 @@ export default function ThreadCard({
   likedByUsername = false,
   onLike,
   onOpenDetail,
+  onPressAuthor,
 }) {
   const [showComments, setShowComments] = useState(false);
   const [liked, setLiked] = useState(!!likedByUsername);
@@ -75,7 +77,9 @@ export default function ThreadCard({
       onPress={onOpenDetail}
     >
       <View style={styles.headerRow}>
-        <Text style={styles.author}>{author}</Text>
+        <TouchableOpacity onPress={onPressAuthor} activeOpacity={0.7}>
+          <Text style={styles.author}>{author}</Text>
+        </TouchableOpacity>
         {timeString ? (
           <>
             <Text style={styles.dot}> • </Text>

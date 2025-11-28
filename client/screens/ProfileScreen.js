@@ -10,12 +10,98 @@ import {
 import { useContext } from "react";
 import { deleteItemAsync } from "expo-secure-store";
 import { AuthContext } from "../contexts/AuthContext";
+import { gql } from "@apollo/client";
+import { useQuery } from "@apollo/client/react";
+import { useRoute } from "@react-navigation/native";
+
+const GET_OWN_PROFILE = gql`
+  query UserOwnProfile {
+    userOwnProfile {
+      _id
+      email
+      name
+      username
+      follower {
+        followerId
+      }
+      following {
+        followingId
+      }
+    }
+  }
+`;
+
+const GET_USER_DETAIL = gql`
+  query UserByID($userByIdId: ID!) {
+    userByID(id: $userByIdId) {
+      _id
+      email
+      name
+      username
+      follower {
+        followerId
+      }
+      following {
+        followingId
+      }
+    }
+  }
+`;
+
+const getFollowersCount = (followers) => {
+  if (!followers || followers.length === 0) return 0;
+  return followers.length;
+};
 
 export default function ProfileScreen({ navigation }) {
   const { setIsSignedIn } = useContext(AuthContext);
-  const name = "Theresia Samantha";
-  const username = "samantha84194";
-  const followers = 9;
+  const route = useRoute();
+  const viewingUserId = route?.params?.userId; // if present, viewing other user's profile
+
+  const {
+    data: ownData,
+    loading: loadingOwn,
+    error: errorOwn,
+  } = useQuery(GET_OWN_PROFILE);
+
+  const ownId = ownData?.userOwnProfile?._id;
+  const viewingOther = !!viewingUserId && viewingUserId !== ownId;
+  const {
+    data: otherData,
+    loading: loadingOther,
+    error: errorOther,
+  } = useQuery(GET_USER_DETAIL, {
+    variables: { userByIdId: viewingUserId },
+    skip: !viewingOther,
+  });
+
+  const isOwnProfile = !viewingOther;
+  const profile = isOwnProfile ? ownData?.userOwnProfile : otherData?.userByID;
+  const name = profile?.name || "";
+  const username =
+    profile?.username || (profile?.email ? profile.email.split("@")[0] : "");
+  const followers = getFollowersCount(profile?.follower);
+
+  if ((loadingOwn && isOwnProfile) || (loadingOther && !isOwnProfile)) {
+    return (
+      <View
+        style={[
+          styles.container,
+          { alignItems: "center", justifyContent: "center" },
+        ]}
+      >
+        <Text>Loading profile...</Text>
+      </View>
+    );
+  }
+
+  if ((errorOwn && isOwnProfile) || (errorOther && !isOwnProfile)) {
+    return (
+      <View style={[styles.container, { paddingTop: 32 }]}>
+        <Text>Gagal memuat profil.</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView
@@ -38,14 +124,7 @@ export default function ProfileScreen({ navigation }) {
       <Text style={styles.name}>{name}</Text>
       <Text style={styles.username}>{username}</Text>
 
-      {/* Add interest pill */}
-      <View style={styles.pillsRow}>
-        <TouchableOpacity style={styles.pill}>
-          <Text style={styles.pillText}>+ Tambahkan minat</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Followers */}
+      {/* Followers ketika diklik muncul followers list */}
       <View style={styles.followRow}>
         <Image
           source={{ uri: "https://placehold.co/28x28" }}
@@ -55,27 +134,32 @@ export default function ProfileScreen({ navigation }) {
       </View>
 
       {/* Action buttons 
-        - kalau belum diikuti: Follow
-        - kalau sudah diikuti: Following
-        - ada button logout kalau kunjungin profil sendiri
+        - kalau profil sendiri: Logout
+        - kalau profil orang lain: tommbol Follow dengan ketentuan sebagai berikut:
+          - kalau belum diikuti: Follow
+          - kalau sudah diikuti: Following
       */}
       <View style={styles.actionsRow}>
-        <TouchableOpacity style={styles.actionBtn}>
-          {/* Follow/Following button */}
-          <Text style={styles.actionBtnText}>Mengikuti</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.actionBtn}>
-          {/* Logout button */}
-          <Text
-            style={styles.actionBtnText}
-            onPress={async () => {
-              await deleteItemAsync("token");
-              setIsSignedIn(false);
-            }}
-          >
-            Logout
-          </Text>
-        </TouchableOpacity>
+        {isOwnProfile ? (
+          <TouchableOpacity style={styles.actionBtn}>
+            <Text
+              style={styles.actionBtnText}
+              onPress={async () => {
+                await deleteItemAsync("token");
+                setIsSignedIn(false);
+              }}
+            >
+              Logout
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity style={styles.actionBtn}>
+            <Text style={styles.actionBtnText}>
+              {/* jika belum diikuti => Follow; jika sudah diikuti => Following */}
+              Follow
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Tabs */}

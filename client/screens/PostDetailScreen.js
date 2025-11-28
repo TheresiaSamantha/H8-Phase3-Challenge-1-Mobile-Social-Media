@@ -19,6 +19,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 // import { useHeaderHeight } from "@react-navigation/elements";
 
 const GET_POST_DETAIL = gql`
@@ -60,6 +61,20 @@ const ADD_COMMENT = gql`
   }
 `;
 
+const ADD_LIKE = gql`
+  mutation AddLike($postId: ID!) {
+    addLike(postId: $postId) {
+      likes {
+        username
+      }
+      comments {
+        username
+        content
+      }
+    }
+  }
+`;
+
 export default function PostDetailScreen({ route }) {
   // Source - https://stackoverflow.com/a
   // Posted by 5-10, modified by community. See post 'Timeline' for change history
@@ -88,6 +103,7 @@ export default function PostDetailScreen({ route }) {
   }, []);
 
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   // const headerHeight = useHeaderHeight();
   const { data, loading, error, refetch } = useQuery(GET_POST_DETAIL, {
     variables: {
@@ -97,6 +113,23 @@ export default function PostDetailScreen({ route }) {
   });
   const [comment, setComment] = useState("");
   const [addComment, { loading: loadingComment }] = useMutation(ADD_COMMENT);
+  const [liked, setLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(0);
+  const [runAddLike, { loading: liking }] = useMutation(ADD_LIKE, {
+    variables: { postId: route?.params?.id },
+    onCompleted: (res) => {
+      const next = res?.addLike?.likes?.length;
+      if (typeof next === "number") setLikeCount(next);
+      setLiked(true);
+    },
+  });
+
+  useEffect(() => {
+    const initialLiked = !!data?.postById?.likedByUsername;
+    const initialCount = data?.postById?.likes?.length || 0;
+    setLiked(initialLiked);
+    setLikeCount(initialCount);
+  }, [data?.postById?.likedByUsername, data?.postById?.likes?.length]);
   const handleComment = async () => {
     if (!comment.trim()) return;
     const result = await addComment({
@@ -183,20 +216,29 @@ export default function PostDetailScreen({ route }) {
             }}
           >
             <View style={styles.authorRow}>
-              <Image
-                source={{ uri: "https://placehold.co/64x64" }}
-                style={styles.avatar}
-              />
-              <View style={{ flex: 1 }}>
-                <View style={styles.nameTimeRow}>
-                  <Text style={styles.name}>
-                    {data?.postById?.detailAuthor?.name || "Pengguna"}
-                  </Text>
-                  <Text style={styles.dot}> • </Text>
-                  <Text style={styles.time}>{timeString}</Text>
+              <TouchableOpacity
+                style={{ flexDirection: "row", alignItems: "center", flex: 1 }}
+                activeOpacity={0.7}
+                onPress={() =>
+                  navigation.navigate("Profile", {
+                    userId: data?.postById?.authorId,
+                  })
+                }
+              >
+                <Image
+                  source={{ uri: "https://placehold.co/64x64" }}
+                  style={styles.avatar}
+                />
+                <View style={{ flex: 1 }}>
+                  <View style={styles.nameTimeRow}>
+                    <Text style={styles.name}>
+                      {data?.postById?.detailAuthor?.name || "Pengguna"}
+                    </Text>
+                    <Text style={styles.dot}> • </Text>
+                    <Text style={styles.time}>{timeString}</Text>
+                  </View>
                 </View>
-                {/* <Text style={styles.subtitle}>11.535 kali dilihat</Text> */}
-              </View>
+              </TouchableOpacity>
               <TouchableOpacity style={styles.followBtn}>
                 <Text style={styles.followText}>Ikuti</Text>
               </TouchableOpacity>
@@ -215,18 +257,23 @@ export default function PostDetailScreen({ route }) {
             ) : null}
 
             <View style={styles.actionsRow}>
-              <View style={styles.actionGroup}>
+              <TouchableOpacity
+                style={styles.actionGroup}
+                activeOpacity={0.7}
+                onPress={() => {
+                  if (liked || liking) return;
+                  if (!route?.params?.id) return;
+                  runAddLike().catch(() => {});
+                }}
+                disabled={liked || liking}
+              >
                 <Ionicons
-                  name={
-                    data?.postById?.likedByUsername ? "heart" : "heart-outline"
-                  }
+                  name={liked ? "heart" : "heart-outline"}
                   size={22}
-                  color={data?.postById?.likedByUsername ? "#e11d48" : "#333"}
+                  color={liked ? "#e11d48" : "#333"}
                 />
-                <Text style={styles.actionCount}>
-                  {data?.postById?.likes?.length}
-                </Text>
-              </View>
+                <Text style={styles.actionCount}>{likeCount}</Text>
+              </TouchableOpacity>
               <View style={styles.actionGroup}>
                 {/* add_comment */}
                 <Ionicons

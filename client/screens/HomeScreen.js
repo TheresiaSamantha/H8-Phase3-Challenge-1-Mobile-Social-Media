@@ -50,6 +50,7 @@ export default function HomeScreen() {
       setPosts(
         data.posts.map((p) => ({
           id: p._id,
+          authorId: p.authorId,
           content: p.content,
           imageUrl: p.imageUrl,
           tags: p.tags || [],
@@ -125,6 +126,7 @@ export default function HomeScreen() {
           renderItem={({ item }) => (
             <ThreadCard
               postId={item.id}
+              authorId={item.authorId}
               author={item.authorName}
               content={item.content}
               createdAt={item.createdAt}
@@ -132,6 +134,9 @@ export default function HomeScreen() {
               comments={item.comments}
               likes={item.likes}
               likedByUsername={item.likedByUsername}
+              onPressAuthor={() =>
+                navigation.navigate("Profile", { userId: item.authorId })
+              }
               onOpenDetail={() =>
                 navigation.navigate("PostDetail", { id: item.id })
               }
