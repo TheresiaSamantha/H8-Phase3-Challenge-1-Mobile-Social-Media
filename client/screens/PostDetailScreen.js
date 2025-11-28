@@ -6,15 +6,25 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  Keyboard,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { gql } from "@apollo/client";
-import { useQuery } from "@apollo/client/react";
-import { useMemo } from "react";
+import { useMutation, useQuery } from "@apollo/client/react";
+import { useMemo, useState, useEffect } from "react";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+// import { useHeaderHeight } from "@react-navigation/elements";
 
 const GET_POST_DETAIL = gql`
   query PostById($postByIdId: ID!) {
     postById(id: $postByIdId) {
+      _id
       content
       createdAt
       imageUrl
@@ -35,13 +45,69 @@ const GET_POST_DETAIL = gql`
   }
 `;
 
+const ADD_COMMENT = gql`
+  mutation AddComment($postId: ID!, $content: String!) {
+    addComment(postId: $postId, content: $content) {
+      content
+      authorId
+      tags
+      comments {
+        content
+        username
+      }
+    }
+  }
+`;
+
 export default function PostDetailScreen({ route }) {
+  // Source - https://stackoverflow.com/a
+  // Posted by 5-10, modified by community. See post 'Timeline' for change history
+  // Retrieved 2025-11-28, License - CC BY-SA 4.0
+
+  const [isKeyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const keyboardDidShowListener = Keyboard.addListener(
+      "keyboardDidShow",
+      () => {
+        setKeyboardVisible(true); // or some other action
+      }
+    );
+    const keyboardDidHideListener = Keyboard.addListener(
+      "keyboardDidHide",
+      () => {
+        setKeyboardVisible(false); // or some other action
+      }
+    );
+
+    return () => {
+      keyboardDidHideListener.remove();
+      keyboardDidShowListener.remove();
+    };
+  }, []);
+
+  const insets = useSafeAreaInsets();
+  // const headerHeight = useHeaderHeight();
   const { data, loading, error, refetch } = useQuery(GET_POST_DETAIL, {
     variables: {
       postByIdId: route?.params?.id,
     },
     skip: !route?.params?.id,
   });
+  const [comment, setComment] = useState("");
+  const [addComment, { loading: loadingComment }] = useMutation(ADD_COMMENT);
+  const handleComment = async () => {
+    if (!comment.trim()) return;
+    const result = await addComment({
+      variables: {
+        content: comment.trim(),
+        postId: data?.postById?._id,
+      },
+    });
+    setComment("");
+    await refetch();
+    console.log(result);
+  };
 
   const toMs = (val) => {
     if (!val) return NaN;
@@ -97,88 +163,146 @@ export default function PostDetailScreen({ route }) {
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ paddingBottom: 24 }}
-    >
-      <View style={styles.authorRow}>
-        <Image
-          source={{ uri: "https://placehold.co/64x64" }}
-          style={styles.avatar}
-        />
-        <View style={{ flex: 1 }}>
-          <View style={styles.nameTimeRow}>
-            <Text style={styles.name}>
-              {data?.postById?.detailAuthor?.name || "Pengguna"}
-            </Text>
-            <Text style={styles.dot}> • </Text>
-            <Text style={styles.time}>{timeString}</Text>
-          </View>
-          {/* <Text style={styles.subtitle}>11.535 kali dilihat</Text> */}
-        </View>
-        <TouchableOpacity style={styles.followBtn}>
-          <Text style={styles.followText}>Ikuti</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={{ marginTop: 12 }}>
-        <Text style={styles.content}>{data?.postById?.content}</Text>
-      </View>
-
-      {data?.postById?.imageUrl ? (
-        <Image
-          source={{ uri: data?.postById?.imageUrl }}
-          style={styles.image}
-          resizeMode="cover"
-        />
-      ) : null}
-
-      <View style={styles.actionsRow}>
-        <View style={styles.actionGroup}>
-          <Ionicons name="heart-outline" size={22} color="#333" />
-          <Text style={styles.actionCount}>
-            {data?.postById?.likes?.length}
-          </Text>
-        </View>
-        <View style={styles.actionGroup}>
-          <Ionicons name="chatbubble-ellipses-outline" size={22} color="#333" />
-          <Text style={styles.actionCount}>
-            {data?.postById?.comments?.length}
-          </Text>
-        </View>
-        <View style={styles.actionGroup}>
-          <Ionicons name="repeat" size={22} color="#333" />
-          <Text style={styles.actionCount}>0</Text>
-        </View>
-        <View style={{ flex: 1 }} />
-        <Ionicons name="ellipsis-horizontal" size={22} color="#333" />
-      </View>
-
-      <View style={{ marginTop: 16 }}>
-        {(data?.postById?.comments || []).slice(0, 3).map((c, idx) => (
-          <View key={idx} style={styles.commentRow}>
-            <View style={styles.commentHeader}>
+    <View style={styles.wrapper}>
+      <KeyboardAvoidingView
+        enabled
+        style={{
+          flex: 1,
+          paddingBottom: isKeyboardVisible ? insets.bottom : 10,
+        }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        // keyboardVerticalOffset={Platform.OS === "ios" ? headerHeight : 0}
+      >
+        <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
+          <ScrollView
+            style={styles.container}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingBottom: 120 + (insets.bottom || 0),
+            }}
+          >
+            <View style={styles.authorRow}>
               <Image
-                source={{ uri: "https://placehold.co/40x40" }}
-                style={styles.commentAvatar}
+                source={{ uri: "https://placehold.co/64x64" }}
+                style={styles.avatar}
               />
-              <Text style={styles.commentUser}>@{c.username || "user"}</Text>
-              <Text style={styles.dot}> • </Text>
-              {c.createdAt ? (
-                <Text style={styles.time}>{toRelative(c.createdAt)}</Text>
-              ) : null}
-              <View style={{ flex: 1 }} />
-              <Ionicons name="ellipsis-horizontal" size={18} color="#555" />
+              <View style={{ flex: 1 }}>
+                <View style={styles.nameTimeRow}>
+                  <Text style={styles.name}>
+                    {data?.postById?.detailAuthor?.name || "Pengguna"}
+                  </Text>
+                  <Text style={styles.dot}> • </Text>
+                  <Text style={styles.time}>{timeString}</Text>
+                </View>
+                {/* <Text style={styles.subtitle}>11.535 kali dilihat</Text> */}
+              </View>
+              <TouchableOpacity style={styles.followBtn}>
+                <Text style={styles.followText}>Ikuti</Text>
+              </TouchableOpacity>
             </View>
-            <Text style={styles.commentText}>{c.content}</Text>
+
+            <View style={{ marginTop: 12 }}>
+              <Text style={styles.content}>{data?.postById?.content}</Text>
+            </View>
+
+            {data?.postById?.imageUrl ? (
+              <Image
+                source={{ uri: data?.postById?.imageUrl }}
+                style={styles.image}
+                resizeMode="cover"
+              />
+            ) : null}
+
+            <View style={styles.actionsRow}>
+              <View style={styles.actionGroup}>
+                <Ionicons name="heart-outline" size={22} color="#333" />
+                <Text style={styles.actionCount}>
+                  {data?.postById?.likes?.length}
+                </Text>
+              </View>
+              <View style={styles.actionGroup}>
+                {/* add_comment */}
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={22}
+                  color="#333"
+                />
+                <Text style={styles.actionCount}>
+                  {data?.postById?.comments?.length}
+                </Text>
+              </View>
+              <View style={styles.actionGroup}>
+                <Ionicons name="repeat" size={22} color="#333" />
+                <Text style={styles.actionCount}>0</Text>
+              </View>
+              <View style={{ flex: 1 }} />
+              <Ionicons name="ellipsis-horizontal" size={22} color="#333" />
+            </View>
+
+            {/* Divider between post and comments */}
+            <View style={styles.divider} />
+
+            <View style={{ marginTop: 16 }}>
+              {(data?.postById?.comments || []).slice(0, 3).map((c, idx) => (
+                <View key={idx} style={styles.commentRow}>
+                  <View style={styles.commentHeader}>
+                    <Image
+                      source={{ uri: "https://placehold.co/40x40" }}
+                      style={styles.commentAvatar}
+                    />
+                    <Text style={styles.commentUser}>
+                      @{c.username || "user"}
+                    </Text>
+                    <Text style={styles.dot}> • </Text>
+                    {c.createdAt ? (
+                      <Text style={styles.time}>{toRelative(c.createdAt)}</Text>
+                    ) : null}
+                    <View style={{ flex: 1 }} />
+                    <Ionicons
+                      name="ellipsis-horizontal"
+                      size={18}
+                      color="#555"
+                    />
+                  </View>
+                  <Text style={styles.commentText}>{c.content}</Text>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+          {/* keyboard tidak menutupi input comment */}
+
+          <View
+            style={[
+              styles.footer,
+              { paddingBottom: Math.max(insets.bottom, 10) },
+            ]}
+          >
+            <TextInput
+              style={styles.input}
+              placeholder="Tulis komentar..."
+              value={comment}
+              onChangeText={setComment}
+              editable={!loadingComment}
+            />
+            <TouchableOpacity
+              style={[
+                styles.sendBtn,
+                { opacity: comment.trim() && !loadingComment ? 1 : 0.5 },
+              ]}
+              onPress={handleComment}
+              disabled={!comment.trim() || loadingComment}
+            >
+              <Text style={styles.sendText}>Kirim</Text>
+            </TouchableOpacity>
           </View>
-        ))}
-      </View>
-    </ScrollView>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrapper: { flex: 1, backgroundColor: "#fff" },
   container: { flex: 1, backgroundColor: "#fff", padding: 16 },
   authorRow: { flexDirection: "row", alignItems: "center" },
   avatar: {
@@ -227,4 +351,36 @@ const styles = StyleSheet.create({
   },
   commentUser: { fontWeight: "600" },
   commentText: { fontSize: 14 },
+  divider: {
+    height: 1,
+    backgroundColor: "#eee",
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderColor: "#eee",
+    backgroundColor: "#fff",
+  },
+  input: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: "#fafafa",
+    marginRight: 12,
+  },
+  sendBtn: {
+    backgroundColor: "#000",
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  sendText: { color: "#fff", fontWeight: "600" },
 });

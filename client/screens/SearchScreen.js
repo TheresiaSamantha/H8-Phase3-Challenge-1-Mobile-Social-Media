@@ -86,7 +86,7 @@ export default function SearchScreen() {
         />
         <TextInput
           style={styles.searchInput}
-          placeholder="Cari"
+          placeholder="Cari Useername atau Nama"
           value={q}
           onChangeText={setQ}
           placeholderTextColor="#999"
