@@ -88,11 +88,13 @@ const resolvers = {
         username: user.username,
       };
       const result = await PostModel.addComment(postId, commentData);
+      await redis.del("posts:all");
       return await PostModel.findById(postId);
     },
     addLike: async (_, { postId }, { auth }) => {
       const user = await auth();
       const result = await PostModel.addLike(postId, user.username);
+      await redis.del("posts:all");
       return await PostModel.findById(postId);
     },
   },

@@ -10,6 +10,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
+import { useMemo } from "react";
 
 const GET_POST_DETAIL = gql`
   query PostById($postByIdId: ID!) {
@@ -42,8 +43,29 @@ export default function PostDetailScreen({ route }) {
     skip: !route?.params?.id,
   });
 
+  const toMs = (val) => {
+    if (!val) return NaN;
+    const direct = new Date(val).getTime();
+    if (!Number.isNaN(direct)) return direct;
+    const n = Number(val);
+    if (!Number.isNaN(n)) return n > 1e12 ? n : n * 1000;
+    return NaN;
+  };
+
+  const timeString = useMemo(() => {
+    const ms = toMs(data?.postById?.createdAt);
+    if (Number.isNaN(ms)) return "";
+    const diffSec = Math.floor((Date.now() - ms) / 1000);
+    if (diffSec < 60) return `${diffSec}s`;
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+    return `${Math.floor(diffSec / 86400)}d`;
+  }, [data?.postById?.createdAt]);
+
   const toRelative = (iso) => {
-    const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+    const ms = toMs(iso);
+    if (Number.isNaN(ms)) return "";
+    const diff = Math.floor((Date.now() - ms) / 1000);
     if (diff < 60) return `${diff}s`;
     if (diff < 3600) return `${Math.floor(diff / 60)}m`;
     if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
@@ -90,11 +112,9 @@ export default function PostDetailScreen({ route }) {
               {data?.postById?.detailAuthor?.name || "Pengguna"}
             </Text>
             <Text style={styles.dot}> • </Text>
-            <Text style={styles.time}>
-              {toRelative(data?.postById?.createdAt)}
-            </Text>
+            <Text style={styles.time}>{timeString}</Text>
           </View>
-          <Text style={styles.subtitle}>11.535 kali dilihat</Text>
+          {/* <Text style={styles.subtitle}>11.535 kali dilihat</Text> */}
         </View>
         <TouchableOpacity style={styles.followBtn}>
           <Text style={styles.followText}>Ikuti</Text>

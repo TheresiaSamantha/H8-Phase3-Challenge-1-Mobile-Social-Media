@@ -26,6 +26,10 @@ const GET_POSTS = gql`
       createdAt
       comments {
         content
+        username
+      }
+      likes {
+        username
       }
       detailAuthor {
         name
@@ -52,8 +56,8 @@ export default function HomeScreen() {
           updatedAt: p.updatedAt || p.createdAt || new Date().toISOString(),
           authorName:
             p.detailAuthor?.username || p.detailAuthor?.name || "@unknown",
-          likes: p.likes || [],
-          comments: p.comments || [],
+          likes: Array.isArray(p.likes) ? p.likes : [],
+          comments: Array.isArray(p.comments) ? p.comments : [],
         }))
       );
     }
@@ -118,13 +122,13 @@ export default function HomeScreen() {
           onRefresh={refetch}
           renderItem={({ item }) => (
             <ThreadCard
+              postId={item.id}
               author={item.authorName}
               content={item.content}
               createdAt={item.createdAt}
               imageUrl={item.imageUrl}
               comments={item.comments}
               likes={item.likes}
-              onLike={() => handleLike(item.id)}
               onOpenDetail={() =>
                 navigation.navigate("PostDetail", { id: item.id })
               }

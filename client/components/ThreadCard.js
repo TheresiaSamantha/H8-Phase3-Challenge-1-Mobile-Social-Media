@@ -1,6 +1,22 @@
 import { View, Text, StyleSheet, Image, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
+import { gql } from "@apollo/client";
+import { useMutation } from "@apollo/client/react";
+
+const ADD_LIKE = gql`
+  mutation AddLike($postId: ID!) {
+    addLike(postId: $postId) {
+      likes {
+        username
+      }
+      comments {
+        username
+        content
+      }
+    }
+  }
+`;
 
 export default function ThreadCard({
   author = "@user",
@@ -10,10 +26,28 @@ export default function ThreadCard({
   imageUrl,
   comments = [],
   likes = [],
+  postId,
   onLike,
   onOpenDetail,
 }) {
   const [showComments, setShowComments] = useState(false);
+  const [liked, setLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(likes?.length || 0);
+
+  useEffect(() => {
+    // Keep external updates in sync until user likes locally
+    if (!liked) setLikeCount(likes?.length || 0);
+  }, [likes, liked]);
+
+  const [runAddLike, { loading: liking }] = useMutation(ADD_LIKE, {
+    variables: { postId },
+    onCompleted: (res) => {
+      const next = res?.addLike?.likes?.length ?? likeCount + 1;
+      setLikeCount(next);
+      setLiked(true);
+      if (onLike) onLike();
+    },
+  });
 
   const timeString = useMemo(() => {
     if (createdAt) {
@@ -52,9 +86,21 @@ export default function ThreadCard({
         />
       ) : null}
       <View style={styles.actions}>
-        <TouchableOpacity style={styles.action} onPress={onLike}>
-          <Ionicons name="heart-outline" size={22} color="#333" />
-          <Text style={styles.actionCount}>{likes?.length || 0}</Text>
+        <TouchableOpacity
+          style={styles.action}
+          onPress={() => {
+            if (liked || liking) return;
+            if (!postId) return;
+            runAddLike().catch(() => {});
+          }}
+          disabled={liked || liking}
+        >
+          <Ionicons
+            name={liked ? "heart" : "heart-outline"}
+            size={22}
+            color={liked ? "#e11d48" : "#333"}
+          />
+          <Text style={styles.actionCount}>{likeCount}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.action} onPress={onOpenDetail}>
           <Ionicons name="chatbubble-ellipses-outline" size={22} color="#333" />
