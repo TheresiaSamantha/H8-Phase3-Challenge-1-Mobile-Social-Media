@@ -10,40 +10,42 @@ import {
 } from "react-native";
 import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { gql } from "@apollo/client";
+import { useQuery } from "@apollo/client/react";
+import { useNavigation } from "@react-navigation/native";
+
+const GET_USER_SEARCH = gql`
+  query UserByNameOrUsername($identifier: String!) {
+    userByNameOrUsername(identifier: $identifier) {
+      _id
+      name
+      username
+      follower {
+        followerId
+      }
+    }
+  }
+`;
 
 export default function SearchScreen() {
   const [q, setQ] = useState("");
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [debouncedQ, setDebouncedQ] = useState("");
   const [followState, setFollowState] = useState({});
+  const navigation = useNavigation();
 
-  // Fetch all users once; then filter locally by username or name
   useEffect(() => {
-    const fetchUsers = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch("http://localhost:4000/", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            query: `query { users { _id username name email } }`,
-          }),
-        });
-        const json = await res.json();
-        if (json.errors) throw new Error(json.errors[0].message);
-        setUsers(json.data.users || []);
-      } catch (e) {
-        setError(e.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchUsers();
-  }, []);
+    const t = setTimeout(() => setDebouncedQ(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q]);
 
-  const formatFollowers = (n) => {
+  const { data, loading, error } = useQuery(GET_USER_SEARCH, {
+    variables: { identifier: debouncedQ },
+    skip: !debouncedQ,
+    fetchPolicy: "network-only",
+  });
+
+  const formatFollowers = (followersArr) => {
+    const n = Array.isArray(followersArr) ? followersArr.length : 0;
     if (n >= 1000) {
       const v = (n / 1000).toFixed(1).replace(".", ",");
       return `${v}RB pengikut`;
@@ -51,24 +53,12 @@ export default function SearchScreen() {
     return `${n} pengikut`;
   };
 
-  // Add a synthetic follower count for UI demo purposes
-  const enriched = useMemo(() => {
-    return users.map((u) => {
-      const seed = (u._id || u.username || "0").length * 9973;
-      const followers = (seed % 50000) + 120; // range 120..50119
-      return { ...u, followers };
-    });
-  }, [users]);
-
-  const filtered = useMemo(() => {
-    if (!q.trim()) return enriched;
-    const needle = q.toLowerCase();
-    return enriched.filter(
-      (u) =>
-        (u.username && u.username.toLowerCase().includes(needle)) ||
-        (u.name && u.name.toLowerCase().includes(needle))
-    );
-  }, [q, enriched]);
+  const results = useMemo(() => {
+    const raw = data?.userByNameOrUsername;
+    if (!debouncedQ) return [];
+    if (!raw) return [];
+    return Array.isArray(raw) ? raw : [raw];
+  }, [data, debouncedQ]);
 
   const toggleFollow = (id) => {
     setFollowState((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -86,7 +76,7 @@ export default function SearchScreen() {
         />
         <TextInput
           style={styles.searchInput}
-          placeholder="Cari Useername atau Nama"
+          placeholder="Cari Username atau Nama"
           value={q}
           onChangeText={setQ}
           placeholderTextColor="#999"
@@ -94,15 +84,21 @@ export default function SearchScreen() {
       </View>
       {loading && <ActivityIndicator style={{ marginVertical: 16 }} />}
       {error && <Text style={styles.error}>Error: {error}</Text>}
-      {!loading && !error && (
+      {!loading && !error && debouncedQ.length > 0 && (
         <FlatList
-          data={filtered}
+          data={results}
           keyExtractor={(item) => item._id || item.username}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           renderItem={({ item }) => {
             const isFollowing = !!followState[item._id || item.username];
             return (
-              <View style={styles.itemRow}>
+              <TouchableOpacity
+                style={styles.itemRow}
+                activeOpacity={0.85}
+                onPress={() =>
+                  navigation.navigate("Profile", { userId: item._id })
+                }
+              >
                 <Image
                   source={{
                     uri: `https://placehold.co/56x56/png?text=${
@@ -119,7 +115,7 @@ export default function SearchScreen() {
                     {item.name || "(no name)"}
                   </Text>
                   <Text style={styles.followers}>
-                    {formatFollowers(item.followers)}
+                    {formatFollowers(item.follower)}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -135,14 +131,14 @@ export default function SearchScreen() {
                     {isFollowing ? "Mengikuti" : "Ikuti"}
                   </Text>
                 </TouchableOpacity>
-              </View>
+              </TouchableOpacity>
             );
           }}
           ListEmptyComponent={
             <Text style={styles.empty}>Tidak ada hasil.</Text>
           }
           contentContainerStyle={
-            filtered.length === 0 && { flexGrow: 1, justifyContent: "center" }
+            results.length === 0 && { flexGrow: 1, justifyContent: "center" }
           }
         />
       )}
