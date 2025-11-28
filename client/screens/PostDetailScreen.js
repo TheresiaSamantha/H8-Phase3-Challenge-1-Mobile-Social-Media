@@ -75,6 +75,19 @@ const ADD_LIKE = gql`
   }
 `;
 
+const GET_USER_BY_ID = gql`
+  query UserByID($userByIdId: ID!) {
+    userByID(id: $userByIdId) {
+      _id
+      username
+      followedByMe
+      follower {
+        followerId
+      }
+    }
+  }
+`;
+
 export default function PostDetailScreen({ route }) {
   // Source - https://stackoverflow.com/a
   // Posted by 5-10, modified by community. See post 'Timeline' for change history
@@ -111,6 +124,15 @@ export default function PostDetailScreen({ route }) {
     },
     skip: !route?.params?.id,
   });
+  const authorId = data?.postById?.authorId;
+  const { data: authorData } = useQuery(GET_USER_BY_ID, {
+    variables: { userByIdId: authorId },
+    skip: !authorId,
+  });
+  const [following, setFollowing] = useState(false);
+  useEffect(() => {
+    setFollowing(!!authorData?.userByID?.followedByMe);
+  }, [authorData?.userByID?.followedByMe]);
   const [comment, setComment] = useState("");
   const [addComment, { loading: loadingComment }] = useMutation(ADD_COMMENT);
   const [liked, setLiked] = useState(false);
@@ -239,8 +261,19 @@ export default function PostDetailScreen({ route }) {
                   </View>
                 </View>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.followBtn}>
-                <Text style={styles.followText}>Ikuti</Text>
+              <TouchableOpacity
+                style={[styles.followBtn, following && styles.followingBtn]}
+                activeOpacity={0.8}
+                onPress={() => setFollowing((prev) => !prev)}
+              >
+                <Text
+                  style={[
+                    styles.followText,
+                    following && styles.followingBtnText,
+                  ]}
+                >
+                  {following ? "Mengikuti" : "Ikuti"}
+                </Text>
               </TouchableOpacity>
             </View>
 
@@ -373,12 +406,18 @@ const styles = StyleSheet.create({
   subtitle: { color: "#666", fontSize: 12 },
   followBtn: {
     borderWidth: 1,
-    borderColor: "#333",
+    borderColor: "#000",
+    backgroundColor: "#000",
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  followText: { fontWeight: "600" },
+  followText: { fontWeight: "600", color: "#fff" },
+  followingBtn: {
+    backgroundColor: "#e5e5e5",
+    borderColor: "#e5e5e5",
+  },
+  followingBtnText: { color: "#111", fontWeight: "600" },
   content: { fontSize: 16 },
   image: {
     width: "100%",
