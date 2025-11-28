@@ -30,6 +30,7 @@ const GET_POST_DETAIL = gql`
       imageUrl
       authorId
       tags
+      likedByUsername
       detailAuthor {
         name
         email
@@ -215,7 +216,13 @@ export default function PostDetailScreen({ route }) {
 
             <View style={styles.actionsRow}>
               <View style={styles.actionGroup}>
-                <Ionicons name="heart-outline" size={22} color="#333" />
+                <Ionicons
+                  name={
+                    data?.postById?.likedByUsername ? "heart" : "heart-outline"
+                  }
+                  size={22}
+                  color={data?.postById?.likedByUsername ? "#e11d48" : "#333"}
+                />
                 <Text style={styles.actionCount}>
                   {data?.postById?.likes?.length}
                 </Text>

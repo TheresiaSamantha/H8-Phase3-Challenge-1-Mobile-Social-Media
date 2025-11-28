@@ -24,6 +24,7 @@ const GET_POSTS = gql`
       imageUrl
       tags
       createdAt
+      likedByUsername
       comments {
         content
         username
@@ -58,6 +59,7 @@ export default function HomeScreen() {
             p.detailAuthor?.username || p.detailAuthor?.name || "@unknown",
           likes: Array.isArray(p.likes) ? p.likes : [],
           comments: Array.isArray(p.comments) ? p.comments : [],
+          likedByUsername: !!p.likedByUsername,
         }))
       );
     }
@@ -129,6 +131,7 @@ export default function HomeScreen() {
               imageUrl={item.imageUrl}
               comments={item.comments}
               likes={item.likes}
+              likedByUsername={item.likedByUsername}
               onOpenDetail={() =>
                 navigation.navigate("PostDetail", { id: item.id })
               }

@@ -27,17 +27,23 @@ export default function ThreadCard({
   comments = [],
   likes = [],
   postId,
+  likedByUsername = false,
   onLike,
   onOpenDetail,
 }) {
   const [showComments, setShowComments] = useState(false);
-  const [liked, setLiked] = useState(false);
+  const [liked, setLiked] = useState(!!likedByUsername);
   const [likeCount, setLikeCount] = useState(likes?.length || 0);
 
   useEffect(() => {
     // Keep external updates in sync until user likes locally
     if (!liked) setLikeCount(likes?.length || 0);
   }, [likes, liked]);
+
+  useEffect(() => {
+    // Reflect server state on initial render or refetch
+    setLiked(!!likedByUsername);
+  }, [likedByUsername]);
 
   const [runAddLike, { loading: liking }] = useMutation(ADD_LIKE, {
     variables: { postId },
