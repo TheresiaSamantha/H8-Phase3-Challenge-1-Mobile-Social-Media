@@ -5,20 +5,42 @@ import {
   Image,
   TouchableOpacity,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { gql } from "@apollo/client";
+import { useQuery } from "@apollo/client/react";
+
+const GET_POST_DETAIL = gql`
+  query PostById($postByIdId: ID!) {
+    postById(id: $postByIdId) {
+      content
+      createdAt
+      imageUrl
+      authorId
+      tags
+      detailAuthor {
+        name
+        email
+      }
+      comments {
+        username
+        content
+      }
+      likes {
+        username
+      }
+    }
+  }
+`;
 
 export default function PostDetailScreen({ route }) {
-  const { id, post } = route.params || {};
-  const author = post?.authorName || "ranch0w";
-  const createdAt = post?.createdAt || new Date().toISOString();
-  const content = post?.content || "The feeling 🔥 😭\n#meme";
-  const imageUrl = post?.imageUrl || "https://placehold.co/600x400/png";
-  const stats = {
-    likes: post?.likes?.length || 77,
-    comments: post?.comments?.length || 9,
-    reposts: 11,
-  };
+  const { data, loading, error, refetch } = useQuery(GET_POST_DETAIL, {
+    variables: {
+      postByIdId: route?.params?.id,
+    },
+    skip: !route?.params?.id,
+  });
 
   const toRelative = (iso) => {
     const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
@@ -27,6 +49,30 @@ export default function PostDetailScreen({ route }) {
     if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
     return `${Math.floor(diff / 86400)}d`;
   };
+
+  if (loading) {
+    return (
+      <View
+        style={[
+          styles.container,
+          { alignItems: "center", justifyContent: "center" },
+        ]}
+      >
+        <ActivityIndicator size="small" />
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={[styles.container, { paddingTop: 32 }]}>
+        <Text>Gagal memuat postingan.</Text>
+        <Text style={{ color: "#888", marginTop: 4 }}>
+          {String(error.message || error)}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView
@@ -40,9 +86,13 @@ export default function PostDetailScreen({ route }) {
         />
         <View style={{ flex: 1 }}>
           <View style={styles.nameTimeRow}>
-            <Text style={styles.name}>{author}</Text>
+            <Text style={styles.name}>
+              {data?.postById?.detailAuthor?.name || "Pengguna"}
+            </Text>
             <Text style={styles.dot}> • </Text>
-            <Text style={styles.time}>{toRelative(createdAt)}</Text>
+            <Text style={styles.time}>
+              {toRelative(data?.postById?.createdAt)}
+            </Text>
           </View>
           <Text style={styles.subtitle}>11.535 kali dilihat</Text>
         </View>
@@ -52,12 +102,12 @@ export default function PostDetailScreen({ route }) {
       </View>
 
       <View style={{ marginTop: 12 }}>
-        <Text style={styles.content}>{content}</Text>
+        <Text style={styles.content}>{data?.postById?.content}</Text>
       </View>
 
-      {imageUrl ? (
+      {data?.postById?.imageUrl ? (
         <Image
-          source={{ uri: imageUrl }}
+          source={{ uri: data?.postById?.imageUrl }}
           style={styles.image}
           resizeMode="cover"
         />
@@ -66,22 +116,26 @@ export default function PostDetailScreen({ route }) {
       <View style={styles.actionsRow}>
         <View style={styles.actionGroup}>
           <Ionicons name="heart-outline" size={22} color="#333" />
-          <Text style={styles.actionCount}>{stats.likes}</Text>
+          <Text style={styles.actionCount}>
+            {data?.postById?.likes?.length}
+          </Text>
         </View>
         <View style={styles.actionGroup}>
           <Ionicons name="chatbubble-ellipses-outline" size={22} color="#333" />
-          <Text style={styles.actionCount}>{stats.comments}</Text>
+          <Text style={styles.actionCount}>
+            {data?.postById?.comments?.length}
+          </Text>
         </View>
         <View style={styles.actionGroup}>
           <Ionicons name="repeat" size={22} color="#333" />
-          <Text style={styles.actionCount}>{stats.reposts}</Text>
+          <Text style={styles.actionCount}>0</Text>
         </View>
         <View style={{ flex: 1 }} />
         <Ionicons name="ellipsis-horizontal" size={22} color="#333" />
       </View>
 
       <View style={{ marginTop: 16 }}>
-        {(post?.comments || []).slice(0, 3).map((c, idx) => (
+        {(data?.postById?.comments || []).slice(0, 3).map((c, idx) => (
           <View key={idx} style={styles.commentRow}>
             <View style={styles.commentHeader}>
               <Image
@@ -90,9 +144,9 @@ export default function PostDetailScreen({ route }) {
               />
               <Text style={styles.commentUser}>@{c.username || "user"}</Text>
               <Text style={styles.dot}> • </Text>
-              <Text style={styles.time}>
-                {toRelative(c.createdAt || createdAt)}
-              </Text>
+              {c.createdAt ? (
+                <Text style={styles.time}>{toRelative(c.createdAt)}</Text>
+              ) : null}
               <View style={{ flex: 1 }} />
               <Ionicons name="ellipsis-horizontal" size={18} color="#555" />
             </View>

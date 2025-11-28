@@ -13,6 +13,7 @@ import ThreadCard from "../components/ThreadCard";
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
 import { useNavigation } from "@react-navigation/native";
+import { TouchableOpacity } from "react-native";
 
 const GET_POSTS = gql`
   query Posts {
@@ -103,6 +104,13 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
       <View style={styles.container}>
+        <TouchableOpacity
+          style={styles.composePrompt}
+          activeOpacity={0.8}
+          onPress={() => navigation.navigate("Create")}
+        >
+          <Text style={styles.composeText}>Apa yang baru?</Text>
+        </TouchableOpacity>
         <FlatList
           data={posts}
           keyExtractor={(item) => item.id}
@@ -149,4 +157,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   title: { fontSize: 20, fontWeight: "700" },
+  composePrompt: {
+    backgroundColor: "#f2f2f2",
+    borderRadius: 20,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+  },
+  composeText: { color: "#777" },
 });
