@@ -3,7 +3,8 @@ import { SetContextLink } from "@apollo/client/link/context";
 import { getItem } from "expo-secure-store";
 
 const httpLink = new HttpLink({
-  uri: "https://rchfn3fx-4000.asse.devtunnels.ms/", // Deploy -> deploy sementara (tunneling / port forwarding)
+  // uri: "https://rchfn3fx-4000.asse.devtunnels.ms/",
+  uri: "https://service.cozydish.cloud/",
 });
 
 const authLink = new SetContextLink(({ headers }) => {
