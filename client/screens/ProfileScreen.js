@@ -101,7 +101,18 @@ export default function ProfileScreen({ navigation }) {
   if (error) {
     return (
       <View style={[styles.container, { paddingTop: 32 }]}>
-        <Text>Gagal memuat profil.</Text>
+        <Text style={{ marginBottom: 12 }}>Gagal memuat profil.</Text>
+        <TouchableOpacity style={styles.actionBtnLogout}>
+          <Text
+            style={styles.actionBtnLogoutText}
+            onPress={async () => {
+              await deleteItemAsync("token");
+              setIsSignedIn(false);
+            }}
+          >
+            Logout
+          </Text>
+        </TouchableOpacity>
       </View>
     );
   }

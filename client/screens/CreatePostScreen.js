@@ -21,19 +21,23 @@ export default function CreatePostScreen({ navigation }) {
   const [addPost, { loading: loadingPost }] = useMutation(ADD_POST);
 
   const onSubmit = async () => {
-    const tags = tagsInput
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
-    await addPost({
-      variables: {
-        content,
-        tags,
-        imageUrl: imageUrl || undefined,
-      },
-      refetchQueries: ["Posts"],
-    });
-    navigation.navigate("HomeTab", { screen: "Home" });
+    try {
+      const tags = tagsInput
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
+      await addPost({
+        variables: {
+          content,
+          tags,
+          imageUrl: imageUrl || undefined,
+        },
+        refetchQueries: ["Posts"],
+      });
+      navigation.navigate("HomeTab", { screen: "Home" });
+    } catch (error) {
+      Alert.alert("Create Post Failed", error.message);
+    }
   };
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">

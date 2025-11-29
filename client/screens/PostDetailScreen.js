@@ -156,8 +156,9 @@ export default function PostDetailScreen({ route }) {
       onCompleted: () => {
         setFollowing(true);
       },
-      onError: () => {
+      onError: (error) => {
         // keep state unchanged on error
+        Alert.alert("Follow Failed", error.message);
       },
     }
   );

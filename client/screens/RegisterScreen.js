@@ -6,9 +6,10 @@ import {
   Button,
   StyleSheet,
   KeyboardAvoidingView,
+  Alert,
 } from "react-native";
 import { gql } from "@apollo/client";
-import { useMutation, useQuery } from "@apollo/client/react";
+import { useMutation } from "@apollo/client/react";
 
 const REGISTER = gql`
   mutation Register(
@@ -41,12 +42,12 @@ export default function RegisterScreen({ navigation }) {
 
   const onRegister = async () => {
     try {
-      await registerMutation({
+      const data = await registerMutation({
         variables: { username, name, email, password },
       });
       navigation.replace("Login");
     } catch (error) {
-      console.error("Registration error:", error);
+      Alert.alert("Register Failed", error.message);
     }
   };
 
