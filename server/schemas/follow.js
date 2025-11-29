@@ -1,4 +1,5 @@
 const FollowModel = require("../models/FollowModel");
+const redis = require("../config/redis");
 
 const typeDefs = `#graphql
   type Follow {
@@ -7,10 +8,12 @@ const typeDefs = `#graphql
     followerId: ID
     createdAt: String
     updatedAt: String
+    FollowingDetail: [User]
+    FollowerDetail: [User]
   }
 
   type Query {
-    test: String
+    allFollows: [Follow]  
     }
   type Mutation {
 		addFollow(followingId: ID!): Follow
@@ -19,17 +22,19 @@ const typeDefs = `#graphql
 
 const resolvers = {
   Query: {
-    test: async (_, __, { auth }) => {
-      const user = await auth();
-      // return isi semua properti user untuk memastikan auth berhasil
-      return JSON.stringify(user);
+    allFollows: async () => {
+      return FollowModel.getAllFollows();
     },
   },
   Mutation: {
     addFollow: async (_, { followingId }, { auth }) => {
       const user = await auth();
       const followerId = user._id;
+      if (String(followerId) === String(followingId)) {
+        throw new Error("Tidak bisa mengikuti diri sendiri");
+      }
       const result = await FollowModel.create(followingId, followerId);
+      await redis.del("posts:all");
       return result;
     },
   },

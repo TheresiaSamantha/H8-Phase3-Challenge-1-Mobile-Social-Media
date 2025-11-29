@@ -16,6 +16,7 @@ const typeDefs = `#graphql
   }
 
   type Post {
+    _id: ID
     content: String!
     tags: [String]
     imageUrl: String
@@ -25,7 +26,7 @@ const typeDefs = `#graphql
     likes: [Like]
     comments: [Comment]
     detailAuthor: User
-    
+    likedByUsername: Boolean
   }
 
   type Query {
@@ -44,19 +45,36 @@ const typeDefs = `#graphql
 const resolvers = {
   Query: {
     posts: async (_, __, { auth }) => {
-      await auth();
+      const user = await auth();
+      // await redis.del("posts:all");
       const postsCache = await redis.get("posts:all");
       if (postsCache) {
-        console.log("dari cache");
-        return JSON.parse(postsCache);
+        const cached = JSON.parse(postsCache);
+        return cached.map((p) => ({
+          ...p,
+          likedByUsername: Array.isArray(p.likes)
+            ? p.likes.some((l) => l?.username === user?.username)
+            : false,
+        }));
       }
       const posts = await PostModel.getAllPosts();
       await redis.set("posts:all", JSON.stringify(posts));
-      return posts;
+      return posts.map((p) => ({
+        ...p,
+        likedByUsername: Array.isArray(p.likes)
+          ? p.likes.some((l) => l?.username === user?.username)
+          : false,
+      }));
     },
     postById: async (_, { id }, { auth }) => {
-      await auth();
-      return await PostModel.findById(id);
+      const user = await auth();
+      const post = await PostModel.findById(id);
+      return {
+        ...post,
+        likedByUsername: Array.isArray(post?.likes)
+          ? post.likes.some((l) => l?.username === user?.username)
+          : false,
+      };
     },
   },
   Mutation: {
@@ -86,11 +104,13 @@ const resolvers = {
         username: user.username,
       };
       const result = await PostModel.addComment(postId, commentData);
+      await redis.del("posts:all");
       return await PostModel.findById(postId);
     },
     addLike: async (_, { postId }, { auth }) => {
       const user = await auth();
       const result = await PostModel.addLike(postId, user.username);
+      await redis.del("posts:all");
       return await PostModel.findById(postId);
     },
   },
