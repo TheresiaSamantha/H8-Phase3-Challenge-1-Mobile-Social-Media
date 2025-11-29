@@ -1,6 +1,7 @@
 const UserModel = require("../models/UserModel");
 const { comparePassword } = require("../helper/bcrypt");
 const { signToken } = require("../helper/jwt");
+const { database } = require("../config/mongoDb");
 
 const typeDefs = `#graphql
   type User {
@@ -11,6 +12,7 @@ const typeDefs = `#graphql
     password: String!
     follower: [Follow]
     following: [Follow]
+    isFollowing: Boolean
   }
 
   type LoginResponse {
@@ -33,16 +35,43 @@ const typeDefs = `#graphql
 const resolvers = {
   Query: {
     users: async (_, __, { auth }) => {
-      await auth();
-      return await UserModel.getAllUsers();
+      const me = await auth();
+      const list = await UserModel.getAllUsers();
+      const followCol = database.collection("follow");
+      // Enhance each user with isFollowing (does current user follow them?)
+      const followedIds = new Set(
+        (
+          await followCol
+            .find({ followerId: me._id })
+            .project({ followingId: 1 })
+            .toArray()
+        ).map((f) => String(f.followingId))
+      );
+      return list.map((u) => ({
+        ...u,
+        isFollowing: followedIds.has(String(u._id)),
+      }));
     },
     userByID: async (_, { id }, { auth }) => {
-      await auth();
-      return await UserModel.findById(id);
+      const me = await auth();
+      const user = await UserModel.findById(id);
+      if (!user) return null;
+      const isFollowing = Array.isArray(user.follower)
+        ? user.follower.some((f) => String(f.followerId) === String(me._id))
+        : false;
+      return { ...user, isFollowing };
     },
     userByNameOrUsername: async (_, { identifier }, { auth }) => {
-      await auth();
-      return await UserModel.findByNameOrUsername(identifier);
+      const me = await auth();
+      const user = await UserModel.findByNameOrUsername(identifier);
+      if (!user) return null;
+      // direct lookup in follow collection since aggregation not used here
+      const followCol = database.collection("follow");
+      const existing = await followCol.findOne({
+        followerId: me._id,
+        followingId: user._id,
+      });
+      return { ...user, isFollowing: !!existing };
     },
     userOwnProfile: async (_, __, { auth }) => {
       const user = await auth();

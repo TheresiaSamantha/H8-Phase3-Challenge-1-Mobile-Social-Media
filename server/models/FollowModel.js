@@ -1,6 +1,25 @@
 const { database } = require("../config/mongoDb");
 const { ObjectId } = require("mongodb");
 
+const agg = [
+  {
+    $lookup: {
+      from: "users",
+      localField: "followingId",
+      foreignField: "_id",
+      as: "FollowingDetail",
+    },
+  },
+  {
+    $lookup: {
+      from: "users",
+      localField: "followerId",
+      foreignField: "_id",
+      as: "FollowerDetail",
+    },
+  },
+];
+
 class FollowModel {
   static collection() {
     return database.collection("follow");
@@ -22,7 +41,7 @@ class FollowModel {
   }
 
   static async getAllFollows() {
-    return this.collection().find({}).toArray();
+    return this.collection().aggregate(agg).toArray();
   }
 }
 

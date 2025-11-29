@@ -25,16 +25,16 @@ import { useNavigation } from "@react-navigation/native";
 const GET_POST_DETAIL = gql`
   query PostById($postByIdId: ID!) {
     postById(id: $postByIdId) {
-      _id
       content
       createdAt
       imageUrl
       authorId
       tags
-      likedByUsername
       detailAuthor {
+        _id
         name
         email
+        isFollowing
       }
       comments {
         username
@@ -43,6 +43,24 @@ const GET_POST_DETAIL = gql`
       likes {
         username
       }
+    }
+  }
+`;
+
+const GET_USER_OWN = gql`
+  query UserOwnProfile {
+    userOwnProfile {
+      _id
+    }
+  }
+`;
+
+const MUTATION_FOLLOW_USER = gql`
+  mutation AddFollow($followingId: ID!) {
+    addFollow(followingId: $followingId) {
+      followerId
+      followingId
+      createdAt
     }
   }
 `;
@@ -80,7 +98,7 @@ const GET_USER_BY_ID = gql`
     userByID(id: $userByIdId) {
       _id
       username
-      followedByMe
+      isFollowing
       follower {
         followerId
       }
@@ -125,14 +143,32 @@ export default function PostDetailScreen({ route }) {
     skip: !route?.params?.id,
   });
   const authorId = data?.postById?.authorId;
+  const { data: ownData } = useQuery(GET_USER_OWN);
   const { data: authorData } = useQuery(GET_USER_BY_ID, {
     variables: { userByIdId: authorId },
     skip: !authorId,
   });
   const [following, setFollowing] = useState(false);
+  const [runFollow, { loading: followingLoading }] = useMutation(
+    MUTATION_FOLLOW_USER,
+    {
+      variables: { followingId: authorId },
+      onCompleted: () => {
+        setFollowing(true);
+      },
+      onError: () => {
+        // keep state unchanged on error
+      },
+    }
+  );
   useEffect(() => {
-    setFollowing(!!authorData?.userByID?.followedByMe);
-  }, [authorData?.userByID?.followedByMe]);
+    const fromAuthorQuery = !!authorData?.userByID?.isFollowing;
+    const fromPostDetail = !!data?.postById?.detailAuthor?.isFollowing;
+    setFollowing(fromAuthorQuery || fromPostDetail);
+  }, [
+    authorData?.userByID?.isFollowing,
+    data?.postById?.detailAuthor?.isFollowing,
+  ]);
   const [comment, setComment] = useState("");
   const [addComment, { loading: loadingComment }] = useMutation(ADD_COMMENT);
   const [liked, setLiked] = useState(false);
@@ -241,11 +277,15 @@ export default function PostDetailScreen({ route }) {
               <TouchableOpacity
                 style={{ flexDirection: "row", alignItems: "center", flex: 1 }}
                 activeOpacity={0.7}
-                onPress={() =>
-                  navigation.navigate("Profile", {
-                    userId: data?.postById?.authorId,
-                  })
-                }
+                onPress={() => {
+                  const ownId = ownData?.userOwnProfile?._id;
+                  const targetId = data?.postById?.authorId;
+                  if (ownId && targetId && ownId === targetId) {
+                    navigation.navigate("Profile");
+                  } else {
+                    navigation.navigate("DetailUser", { userId: targetId });
+                  }
+                }}
               >
                 <Image
                   source={{ uri: "https://placehold.co/64x64" }}
@@ -264,7 +304,12 @@ export default function PostDetailScreen({ route }) {
               <TouchableOpacity
                 style={[styles.followBtn, following && styles.followingBtn]}
                 activeOpacity={0.8}
-                onPress={() => setFollowing((prev) => !prev)}
+                onPress={() => {
+                  if (following || followingLoading) return;
+                  if (!authorId) return;
+                  runFollow().catch(() => {});
+                }}
+                disabled={following || followingLoading}
               >
                 <Text
                   style={[

@@ -33,9 +33,19 @@ const GET_POSTS = gql`
         username
       }
       detailAuthor {
+        _id
         name
         email
+        isFollowing
       }
+    }
+  }
+`;
+
+const GET_USER_OWN = gql`
+  query UserOwnProfile {
+    userOwnProfile {
+      _id
     }
   }
 `;
@@ -43,6 +53,7 @@ const GET_POSTS = gql`
 export default function HomeScreen() {
   const navigation = useNavigation();
   const { loading, error, data, refetch } = useQuery(GET_POSTS);
+  const { data: ownData } = useQuery(GET_USER_OWN);
   const [posts, setPosts] = useState([]);
 
   useEffect(() => {
@@ -134,9 +145,15 @@ export default function HomeScreen() {
               comments={item.comments}
               likes={item.likes}
               likedByUsername={item.likedByUsername}
-              onPressAuthor={() =>
-                navigation.navigate("Profile", { userId: item.authorId })
-              }
+              onPressAuthor={() => {
+                const ownId = ownData?.userOwnProfile?._id;
+                const targetId = item.authorId;
+                if (ownId && targetId && ownId === targetId) {
+                  navigation.navigate("Profile");
+                } else {
+                  navigation.navigate("DetailUser", { userId: targetId });
+                }
+              }}
               onOpenDetail={() =>
                 navigation.navigate("PostDetail", { id: item.id })
               }

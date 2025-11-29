@@ -4,10 +4,12 @@ import HomeScreen from "../screens/HomeScreen";
 import LoginScreen from "../screens/LoginScreen";
 import RegisterScreen from "../screens/RegisterScreen";
 import PostDetailScreen from "../screens/PostDetailScreen";
+import DetailUserScreen from "../screens/DetailUserScreen";
 import TabNavigator from "./TabNavigator";
 import { useContext } from "react";
 import { AuthContext } from "../contexts/AuthContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import ProfileScreen from "../screens/ProfileScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -59,6 +61,16 @@ export default function RootStack() {
             name="PostDetail"
             component={PostDetailScreen}
             options={{ title: "Post Detail" }}
+          />
+          <Stack.Screen
+            name="DetailUser"
+            component={DetailUserScreen}
+            options={{ title: "User Detail" }}
+          />
+          <Stack.Screen
+            name="Profile"
+            component={ProfileScreen}
+            options={{ title: "Profil" }}
           />
         </>
       ) : (

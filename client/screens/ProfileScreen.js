@@ -12,7 +12,6 @@ import { deleteItemAsync } from "expo-secure-store";
 import { AuthContext } from "../contexts/AuthContext";
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
-import { useRoute } from "@react-navigation/native";
 
 const GET_OWN_PROFILE = gql`
   query UserOwnProfile {
@@ -31,22 +30,7 @@ const GET_OWN_PROFILE = gql`
   }
 `;
 
-const GET_USER_DETAIL = gql`
-  query UserByID($userByIdId: ID!) {
-    userByID(id: $userByIdId) {
-      _id
-      email
-      name
-      username
-      follower {
-        followerId
-      }
-      following {
-        followingId
-      }
-    }
-  }
-`;
+// Detail user query & follow mutation moved to DetailUserScreen.js
 
 const getFollowersCount = (followers) => {
   if (!followers || followers.length === 0) return 0;
@@ -55,34 +39,9 @@ const getFollowersCount = (followers) => {
 
 export default function ProfileScreen({ navigation }) {
   const { setIsSignedIn } = useContext(AuthContext);
-  const route = useRoute();
-  const viewingUserId = route?.params?.userId; // if present, viewing other user's profile
+  const { data: ownData, loading, error } = useQuery(GET_OWN_PROFILE);
 
-  const {
-    data: ownData,
-    loading: loadingOwn,
-    error: errorOwn,
-  } = useQuery(GET_OWN_PROFILE);
-
-  const ownId = ownData?.userOwnProfile?._id;
-  const viewingOther = !!viewingUserId && viewingUserId !== ownId;
-  const {
-    data: otherData,
-    loading: loadingOther,
-    error: errorOther,
-  } = useQuery(GET_USER_DETAIL, {
-    variables: { userByIdId: viewingUserId },
-    skip: !viewingOther,
-  });
-
-  const isOwnProfile = !viewingOther;
-  const profile = isOwnProfile ? ownData?.userOwnProfile : otherData?.userByID;
-  const name = profile?.name || "";
-  const username =
-    profile?.username || (profile?.email ? profile.email.split("@")[0] : "");
-  const followers = getFollowersCount(profile?.follower);
-
-  if ((loadingOwn && isOwnProfile) || (loadingOther && !isOwnProfile)) {
+  if (loading) {
     return (
       <View
         style={[
@@ -95,13 +54,19 @@ export default function ProfileScreen({ navigation }) {
     );
   }
 
-  if ((errorOwn && isOwnProfile) || (errorOther && !isOwnProfile)) {
+  if (error) {
     return (
       <View style={[styles.container, { paddingTop: 32 }]}>
         <Text>Gagal memuat profil.</Text>
       </View>
     );
   }
+
+  const profile = ownData?.userOwnProfile;
+  const name = profile?.name || "";
+  const username =
+    profile?.username || (profile?.email ? profile.email.split("@")[0] : "");
+  const followers = getFollowersCount(profile?.follower);
 
   return (
     <ScrollView
@@ -140,26 +105,17 @@ export default function ProfileScreen({ navigation }) {
           - kalau sudah diikuti: Following
       */}
       <View style={styles.actionsRow}>
-        {isOwnProfile ? (
-          <TouchableOpacity style={styles.actionBtn}>
-            <Text
-              style={styles.actionBtnText}
-              onPress={async () => {
-                await deleteItemAsync("token");
-                setIsSignedIn(false);
-              }}
-            >
-              Logout
-            </Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity style={styles.actionBtn}>
-            <Text style={styles.actionBtnText}>
-              {/* jika belum diikuti => Follow; jika sudah diikuti => Following */}
-              Follow
-            </Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity style={styles.actionBtnLogout}>
+          <Text
+            style={styles.actionBtnLogoutText}
+            onPress={async () => {
+              await deleteItemAsync("token");
+              setIsSignedIn(false);
+            }}
+          >
+            Logout
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Tabs */}
@@ -236,7 +192,7 @@ const styles = StyleSheet.create({
   },
   followText: { color: "#333" },
   actionsRow: { flexDirection: "row", marginTop: 14 },
-  actionBtn: {
+  actionBtnLogout: {
     flex: 1,
     backgroundColor: "#fff",
     borderWidth: 1,
@@ -245,7 +201,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: "center",
   },
-  actionBtnText: { fontWeight: "600" },
+  actionBtnLogoutText: { fontWeight: "600" },
+  followBtn: {
+    flex: 1,
+    backgroundColor: "#000",
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: "center",
+  },
+  followText: { fontWeight: "600", color: "#fff" },
+  followingBtn: { backgroundColor: "#e5e5e5" },
+  followingBtnText: { color: "#111", fontWeight: "600" },
   tabsRow: { flexDirection: "row", marginTop: 16, gap: 18 },
   tabText: { color: "#777" },
   tabActive: { color: "#000", fontWeight: "700" },

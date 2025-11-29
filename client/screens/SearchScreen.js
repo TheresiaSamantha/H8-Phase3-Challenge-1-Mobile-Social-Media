@@ -11,7 +11,7 @@ import {
 import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { gql } from "@apollo/client";
-import { useQuery } from "@apollo/client/react";
+import { useMutation, useQuery } from "@apollo/client/react";
 import { useNavigation } from "@react-navigation/native";
 
 const GET_USER_SEARCH = gql`
@@ -23,6 +23,28 @@ const GET_USER_SEARCH = gql`
       follower {
         followerId
       }
+      following {
+        followerId
+        followingId
+      }
+      isFollowing
+    }
+  }
+`;
+const GET_USER_OWN = gql`
+  query UserOwnProfile {
+    userOwnProfile {
+      _id
+    }
+  }
+`;
+
+const MUTATION_FOLLOW_USER = gql`
+  mutation AddFollow($followingId: ID!) {
+    addFollow(followingId: $followingId) {
+      followerId
+      followingId
+      createdAt
     }
   }
 `;
@@ -43,6 +65,9 @@ export default function SearchScreen() {
     skip: !debouncedQ,
     fetchPolicy: "network-only",
   });
+  const { data: ownData } = useQuery(GET_USER_OWN);
+  const [runFollow, { loading: followLoading }] =
+    useMutation(MUTATION_FOLLOW_USER);
 
   const formatFollowers = (followersArr) => {
     const n = Array.isArray(followersArr) ? followersArr.length : 0;
@@ -90,14 +115,21 @@ export default function SearchScreen() {
           keyExtractor={(item) => item._id || item.username}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           renderItem={({ item }) => {
-            const isFollowing = !!followState[item._id || item.username];
+            const key = item._id || item.username;
+            const isFollowing = !!item.isFollowing || !!followState[key];
             return (
               <TouchableOpacity
                 style={styles.itemRow}
                 activeOpacity={0.85}
-                onPress={() =>
-                  navigation.navigate("Profile", { userId: item._id })
-                }
+                onPress={() => {
+                  const ownId = ownData?.userOwnProfile?._id;
+                  const targetId = item._id;
+                  if (ownId && targetId && ownId === targetId) {
+                    navigation.navigate("Profile");
+                  } else {
+                    navigation.navigate("DetailUser", { userId: targetId });
+                  }
+                }}
               >
                 <Image
                   source={{
@@ -120,7 +152,16 @@ export default function SearchScreen() {
                 </View>
                 <TouchableOpacity
                   style={[styles.followBtn, isFollowing && styles.followingBtn]}
-                  onPress={() => toggleFollow(item._id || item.username)}
+                  onPress={() => {
+                    if (isFollowing || followLoading) return;
+                    if (!item._id) return;
+                    runFollow({ variables: { followingId: item._id } })
+                      .then(() => {
+                        setFollowState((prev) => ({ ...prev, [key]: true }));
+                      })
+                      .catch(() => {});
+                  }}
+                  disabled={isFollowing || followLoading}
                 >
                   <Text
                     style={[
