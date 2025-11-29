@@ -13,10 +13,11 @@ const { followTypeDefs, followResolvers } = require("./schemas/follow");
 const server = new ApolloServer({
   typeDefs: [userTypeDefs, postTypeDefs, followTypeDefs],
   resolvers: [userResolvers, postResolvers, followResolvers],
+  introspection: true,
 });
 
 startStandaloneServer(server, {
-  listen: { port: 4000 },
+  listen: { port: process.env.PORT || 4000 },
   context: ({ req }) => {
     return {
       auth: async () => {
