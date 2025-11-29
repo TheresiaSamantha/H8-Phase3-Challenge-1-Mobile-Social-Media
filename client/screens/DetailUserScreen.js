@@ -9,7 +9,7 @@ import {
 import { useContext, useEffect, useState } from "react";
 import { gql } from "@apollo/client";
 import { useQuery, useMutation } from "@apollo/client/react";
-import { useRoute } from "@react-navigation/native";
+import { useRoute, useNavigation } from "@react-navigation/native";
 import { AuthContext } from "../contexts/AuthContext";
 
 // Query to get another user's detail
@@ -42,6 +42,24 @@ const MUTATION_FOLLOW_USER = gql`
   }
 `;
 
+const GET_USER_BY_ID = gql`
+  query UserByID($userByIdId: ID!) {
+    userByID(id: $userByIdId) {
+      _id
+      username
+      name
+    }
+  }
+`;
+
+const GET_USER_OWN = gql`
+  query UserOwnProfile {
+    userOwnProfile {
+      _id
+    }
+  }
+`;
+
 const getFollowersCount = (followers) => {
   if (!followers || followers.length === 0) return 0;
   return followers.length;
@@ -49,6 +67,7 @@ const getFollowersCount = (followers) => {
 
 export default function DetailUserScreen() {
   const route = useRoute();
+  const navigation = useNavigation();
   const viewingUserId = route?.params?.userId;
   const { setIsSignedIn } = useContext(AuthContext);
 
@@ -63,6 +82,7 @@ export default function DetailUserScreen() {
   });
 
   const [following, setFollowing] = useState(false);
+  const [activeTab, setActiveTab] = useState("followers");
   const [runFollow, { loading: followLoading }] = useMutation(
     MUTATION_FOLLOW_USER,
     {
@@ -71,6 +91,7 @@ export default function DetailUserScreen() {
       onError: () => {},
     }
   );
+  const { data: ownData } = useQuery(GET_USER_OWN);
 
   useEffect(() => {
     if (otherData?.userByID) {
@@ -104,6 +125,14 @@ export default function DetailUserScreen() {
   const username =
     profile?.username || (profile?.email ? profile.email.split("@")[0] : "");
   const followers = getFollowersCount(profile?.follower);
+  const followerIds = Array.isArray(profile?.follower)
+    ? profile.follower.map((f) => f?.followerId).filter(Boolean)
+    : [];
+  const followingIds = Array.isArray(profile?.following)
+    ? profile.following.map((f) => f?.followingId).filter(Boolean)
+    : [];
+  const listIds = activeTab === "followers" ? followerIds : followingIds;
+  const ownId = ownData?.userOwnProfile?._id;
 
   return (
     <ScrollView
@@ -156,41 +185,80 @@ export default function DetailUserScreen() {
 
       {/* Tabs */}
       <View style={styles.tabsRow}>
-        <Text style={[styles.tabText, styles.tabActive]}>Threads</Text>
-        <Text style={styles.tabText}>Balasan</Text>
-        <Text style={styles.tabText}>Media</Text>
-        <Text style={styles.tabText}>Postingan ulang</Text>
+        <TouchableOpacity
+          onPress={() => setActiveTab("followers")}
+          style={{ paddingVertical: 4 }}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "followers" && styles.tabActive,
+            ]}
+          >
+            Follower
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setActiveTab("following")}
+          style={{ paddingVertical: 4 }}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "following" && styles.tabActive,
+            ]}
+          >
+            Following
+          </Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Complete your profile cards */}
-      <Text style={styles.sectionTitle}>Selesaikan profil Anda</Text>
-      <View style={styles.cardsRow}>
-        <View style={styles.cardBox}>
-          <View style={styles.cardIconWrap}>
-            <Text style={styles.cardIcon}>✎</Text>
-          </View>
-          <Text style={styles.cardTitle}>Buat utas</Text>
-          <Text style={styles.cardDesc}>
-            Sampaikan apa yang Anda pikirkan atau bagikan sorotan terbaru.
-          </Text>
-          <TouchableOpacity style={styles.cardCta}>
-            <Text style={styles.cardCtaText}>Buat</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={styles.cardBox}>
-          <View style={styles.cardIconWrap}>
-            <Text style={styles.cardIcon}>✎</Text>
-          </View>
-          <Text style={styles.cardTitle}>Tambahkan bio</Text>
-          <Text style={styles.cardDesc}>
-            Perkenalkan diri Anda dan ceritakan apa yang Anda sukai.
-          </Text>
-          <TouchableOpacity style={styles.cardCta}>
-            <Text style={styles.cardCtaText}>Tambahkan</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      {listIds.length === 0 ? (
+        <Text style={{ color: "#777", marginTop: 10 }}>
+          Tidak ada {activeTab === "followers" ? "follower" : "following"}
+        </Text>
+      ) : (
+        listIds.map((uid) => <UserRow key={uid} userId={uid} ownId={ownId} />)
+      )}
     </ScrollView>
+  );
+}
+
+function UserRow({ userId, ownId }) {
+  const navigation = useNavigation();
+  const { data, loading } = useQuery(GET_USER_BY_ID, {
+    variables: { userByIdId: userId },
+    skip: !userId,
+    fetchPolicy: "cache-first",
+  });
+  const u = data?.userByID;
+  const username = u?.username || "user";
+  const name = u?.name || "Pengguna";
+  return (
+    <TouchableOpacity
+      style={styles.userRow}
+      activeOpacity={0.85}
+      onPress={() => {
+        if (ownId && userId && ownId === userId) {
+          navigation.navigate("Profile");
+        } else {
+          navigation.navigate("DetailUser", { userId });
+        }
+      }}
+    >
+      <Image
+        source={{
+          uri: `https://placehold.co/48x48/png?text=${
+            username?.charAt(0) || "U"
+          }`,
+        }}
+        style={styles.userAvatar}
+      />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.userUsername}>@{username}</Text>
+        <Text style={styles.userName}>{name}</Text>
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -232,6 +300,22 @@ const styles = StyleSheet.create({
   tabsRow: { flexDirection: "row", marginTop: 16, gap: 18 },
   tabText: { color: "#777" },
   tabActive: { color: "#000", fontWeight: "700" },
+  userRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderColor: "#eee",
+  },
+  userAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginRight: 10,
+    backgroundColor: "#ddd",
+  },
+  userUsername: { fontWeight: "700", fontSize: 14, color: "#111" },
+  userName: { color: "#555", fontSize: 13 },
   sectionTitle: { color: "#777", marginTop: 16 },
   cardsRow: { flexDirection: "row", gap: 12, marginTop: 8 },
   cardBox: {

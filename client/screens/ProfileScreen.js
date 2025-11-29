@@ -7,11 +7,12 @@ import {
   TouchableOpacity,
   ScrollView,
 } from "react-native";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { deleteItemAsync } from "expo-secure-store";
 import { AuthContext } from "../contexts/AuthContext";
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
+import { useNavigation } from "@react-navigation/native";
 
 const GET_OWN_PROFILE = gql`
   query UserOwnProfile {
@@ -32,6 +33,48 @@ const GET_OWN_PROFILE = gql`
 
 // Detail user query & follow mutation moved to DetailUserScreen.js
 
+const GET_USER_BY_ID = gql`
+  query UserByID($userByIdId: ID!) {
+    userByID(id: $userByIdId) {
+      _id
+      username
+      name
+    }
+  }
+`;
+
+function OwnUserRow({ userId }) {
+  const navigation = useNavigation();
+  const { data } = useQuery(GET_USER_BY_ID, {
+    variables: { userByIdId: userId },
+    skip: !userId,
+    fetchPolicy: "cache-first",
+  });
+  const u = data?.userByID;
+  const username = u?.username || "user";
+  const name = u?.name || "Pengguna";
+  return (
+    <TouchableOpacity
+      style={styles.userRow}
+      activeOpacity={0.85}
+      onPress={() => navigation.navigate("DetailUser", { userId })}
+    >
+      <Image
+        source={{
+          uri: `https://placehold.co/48x48/png?text=${
+            username?.charAt(0) || "U"
+          }`,
+        }}
+        style={styles.userAvatar}
+      />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.userUsername}>@{username}</Text>
+        <Text style={styles.userName}>{name}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 const getFollowersCount = (followers) => {
   if (!followers || followers.length === 0) return 0;
   return followers.length;
@@ -40,6 +83,7 @@ const getFollowersCount = (followers) => {
 export default function ProfileScreen({ navigation }) {
   const { setIsSignedIn } = useContext(AuthContext);
   const { data: ownData, loading, error } = useQuery(GET_OWN_PROFILE);
+  const [activeTab, setActiveTab] = useState("followers");
 
   if (loading) {
     return (
@@ -67,6 +111,13 @@ export default function ProfileScreen({ navigation }) {
   const username =
     profile?.username || (profile?.email ? profile.email.split("@")[0] : "");
   const followers = getFollowersCount(profile?.follower);
+  const followerIds = Array.isArray(profile?.follower)
+    ? profile.follower.map((f) => f?.followerId).filter(Boolean)
+    : [];
+  const followingIds = Array.isArray(profile?.following)
+    ? profile.following.map((f) => f?.followingId).filter(Boolean)
+    : [];
+  const listIds = activeTab === "followers" ? followerIds : followingIds;
 
   return (
     <ScrollView
@@ -120,40 +171,41 @@ export default function ProfileScreen({ navigation }) {
 
       {/* Tabs */}
       <View style={styles.tabsRow}>
-        <Text style={[styles.tabText, styles.tabActive]}>Threads</Text>
-        <Text style={styles.tabText}>Balasan</Text>
-        <Text style={styles.tabText}>Media</Text>
-        <Text style={styles.tabText}>Postingan ulang</Text>
+        <TouchableOpacity
+          onPress={() => setActiveTab("followers")}
+          style={{ paddingVertical: 4 }}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "followers" && styles.tabActive,
+            ]}
+          >
+            Follower
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setActiveTab("following")}
+          style={{ paddingVertical: 4 }}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "following" && styles.tabActive,
+            ]}
+          >
+            Following
+          </Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Complete your profile cards */}
-      <Text style={styles.sectionTitle}>Selesaikan profil Anda</Text>
-      <View style={styles.cardsRow}>
-        <View style={styles.cardBox}>
-          <View style={styles.cardIconWrap}>
-            <Text style={styles.cardIcon}>✎</Text>
-          </View>
-          <Text style={styles.cardTitle}>Buat utas</Text>
-          <Text style={styles.cardDesc}>
-            Sampaikan apa yang Anda pikirkan atau bagikan sorotan terbaru.
-          </Text>
-          <TouchableOpacity style={styles.cardCta}>
-            <Text style={styles.cardCtaText}>Buat</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={styles.cardBox}>
-          <View style={styles.cardIconWrap}>
-            <Text style={styles.cardIcon}>✎</Text>
-          </View>
-          <Text style={styles.cardTitle}>Tambahkan bio</Text>
-          <Text style={styles.cardDesc}>
-            Perkenalkan diri Anda dan ceritakan apa yang Anda sukai.
-          </Text>
-          <TouchableOpacity style={styles.cardCta}>
-            <Text style={styles.cardCtaText}>Tambahkan</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      {listIds.length === 0 ? (
+        <Text style={{ color: "#777", marginTop: 10 }}>
+          Tidak ada {activeTab === "followers" ? "follower" : "following"}
+        </Text>
+      ) : (
+        listIds.map((uid) => <OwnUserRow key={uid} userId={uid} />)
+      )}
     </ScrollView>
   );
 }
@@ -215,6 +267,22 @@ const styles = StyleSheet.create({
   tabsRow: { flexDirection: "row", marginTop: 16, gap: 18 },
   tabText: { color: "#777" },
   tabActive: { color: "#000", fontWeight: "700" },
+  userRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderColor: "#eee",
+  },
+  userAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginRight: 10,
+    backgroundColor: "#ddd",
+  },
+  userUsername: { fontWeight: "700", fontSize: 14, color: "#111" },
+  userName: { color: "#555", fontSize: 13 },
   sectionTitle: { color: "#777", marginTop: 16 },
   cardsRow: { flexDirection: "row", gap: 12, marginTop: 8 },
   cardBox: {
