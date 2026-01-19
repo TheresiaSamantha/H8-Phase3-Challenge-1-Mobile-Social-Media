@@ -9,17 +9,17 @@ My Social Media App adalah sebuah aplikasi client(mobile)-server. Challenge ini 
 ### Struktur Folder
 
 - [x] server: untuk menyimpan aplikasi server GraphQL kamu
-- [ ] app: untuk menyimpan aplikasi mobile React Native kamu
+- [x] app: untuk menyimpan aplikasi mobile React Native kamu
 
 ### Fitur
 
-- [ ] Fitur Register
-- [ ] Fitur Login
-- [ ] FItur Add Post
-- [ ] Fitur Show Post (berdasarkan yang paling baru)
-- [ ] Fitur Comment Post (Embedded Document)
-- [ ] Fitur search user berdasarkan nama atau username
-- [ ] Fitur follow
-- [ ] Menampilkan Followers dan Following dari setiap user (Reference with $lookup)
-- [ ] Fitur Like Post
-- [ ] Menampilkan total like dari setiap post
+- [x] Fitur Register
+- [x] Fitur Login
+- [x] FItur Add Post
+- [x] Fitur Show Post (berdasarkan yang paling baru)
+- [x] Fitur Comment Post (Embedded Document)
+- [x] Fitur search user berdasarkan nama atau username
+- [x] Fitur follow
+- [x] Menampilkan Followers dan Following dari setiap user (Reference with $lookup)
+- [x] Fitur Like Post
+- [x] Menampilkan total like dari setiap post
